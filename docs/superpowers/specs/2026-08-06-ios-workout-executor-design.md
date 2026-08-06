@@ -2,7 +2,7 @@
 title: iOS 训练执行器｜产品设计方案
 created: 2026-08-06
 updated: 2026-08-06
-status: 待用户审阅
+status: 已确认，待实施
 document_type: 产品设计规格
 platform: iOS
 source_of_truth: 一周训练计划.md

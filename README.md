@@ -5,7 +5,8 @@
 ## 当前状态
 
 - 产品定位与第一版范围已确认。
-- 正式产品设计规格已完成，等待最终审核。
+- 正式产品设计规格与分阶段实施路线已确认。
+- 核心训练执行器 MVP 的任务级实施计划已完成。
 - iOS 工程尚未开始实现。
 - 仓库保留了一份较早的 Web 健康平台原型，作为数据处理和交互经验参考，不代表最终 iOS 架构或界面。
 
@@ -16,14 +17,19 @@
 ├── README.md
 ├── 一周训练计划.md
 ├── docs/
-│   └── superpowers/specs/
-│       └── 2026-08-06-ios-workout-executor-design.md
+│   └── superpowers/
+│       ├── specs/
+│       │   └── 2026-08-06-ios-workout-executor-design.md
+│       └── plans/
+│           ├── 2026-08-06-ios-workout-executor-roadmap.md
+│           └── 2026-08-06-core-workout-executor-mvp.md
 └── legacy/
     └── health-platform-prototype/
 ```
 
 - `一周训练计划.md`：当前标准训练计划。
 - `docs/superpowers/specs/`：已确认的产品设计规格。
+- `docs/superpowers/plans/`：四阶段路线图与核心训练执行器实施计划。
 - `legacy/health-platform-prototype/`：现有 React/Vite Web 原型及其动作图片、文件解析和本地数据处理代码。
 
 ## 隐私边界
@@ -40,5 +46,4 @@
 
 ## 下一步
 
-产品规格审核通过后，先编写 iOS 实施计划，再创建原生 iOS 工程。任何实现都应保持“打开即训练、记录低负担、原始资料不被 AI 覆盖”的产品边界。
-
+安装完整 Xcode 并确认 iOS Simulator 可用后，按照核心训练执行器实施计划创建原生 iOS 工程。任何实现都应保持“打开即训练、记录低负担、原始资料不被 AI 覆盖”的产品边界。

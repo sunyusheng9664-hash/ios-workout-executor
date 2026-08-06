@@ -1,0 +1,32 @@
+{
+  "name": "health-platform-prototype",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:vite": "vite",
+    "server": "node server/index.js",
+    "start": "node server/index.js",
+    "local:build": "vite build",
+    "local:start": "node server/index.js",
+    "local:restart": "npm run local:build && npm run local:start",
+    "test:folder": "node scripts/test-local-folder-data.mjs",
+    "build": "vite build && node scripts/build-sites-worker.mjs",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "lucide-react": "^1.21.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "oxlint": "^1.69.0",
+    "vite": "^8.1.0"
+  }
+}

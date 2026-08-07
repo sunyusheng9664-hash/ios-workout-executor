@@ -1,10 +1,16 @@
 :root {
-  --color-accent: #2F756B;
-  --color-accent-dark: #173F3A;
-  --color-background: #F6F4EF;
-  --color-surface: #FFFFFF;
-  --color-text: #18201F;
-  --color-muted: #64706E;
+  --color-accent: #2f756b;
+  --color-accent-dark: #173f3a;
+  --color-accent-soft: #dfece8;
+  --color-background: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-surface-muted: #efeee8;
+  --color-text: #18201f;
+  --color-muted: #64706e;
+  --color-border: #d9ded9;
+  --color-danger: #9b463d;
   --radius-card: 18px;
+  --radius-control: 12px;
+  --shadow-card: 0 10px 32px rgba(23, 63, 58, 0.06);
   --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }

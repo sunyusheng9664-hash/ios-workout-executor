@@ -160,14 +160,20 @@ export async function createWorkoutRepository(dbName?: string): Promise<WorkoutR
       if (envelope.drafts.length > 1) throw new Error('INVALID_BACKUP_DRAFTS');
 
       const transaction = database.transaction(['drafts', 'records', 'settings'], 'readwrite');
-      const drafts = transaction.objectStore('drafts');
-      const records = transaction.objectStore('records');
-      await drafts.clear();
-      await records.clear();
-      if (envelope.drafts[0]) await drafts.put(envelope.drafts[0], ACTIVE_DRAFT_KEY);
-      for (const record of envelope.records) await records.put(record);
-      await transaction.objectStore('settings').put(envelope.settings);
-      await transaction.done;
+      try {
+        const drafts = transaction.objectStore('drafts');
+        const records = transaction.objectStore('records');
+        await drafts.clear();
+        await records.clear();
+        if (envelope.drafts[0]) await drafts.put(envelope.drafts[0], ACTIVE_DRAFT_KEY);
+        for (const record of envelope.records) await records.put(record);
+        await transaction.objectStore('settings').put(envelope.settings);
+        await transaction.done;
+      } catch (error) {
+        transaction.abort();
+        await transaction.done.catch(() => undefined);
+        throw error;
+      }
     }
   };
 }

@@ -107,6 +107,12 @@ export interface BackupEnvelope {
   settings: UserSettings;
 }
 
+export interface ImportPreview {
+  add: number;
+  update: number;
+  skip: number;
+}
+
 export interface WorkoutRepository {
   getMeta(): Promise<AppMeta>;
   getSettings(): Promise<UserSettings>;

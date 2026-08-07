@@ -16,7 +16,7 @@ interface AppRoutesProps {
 export function AppRoutes({ repository, now }: AppRoutesProps) {
   return (
     <Routes>
-      <Route element={<AppShell />}>
+      <Route element={<AppShell repository={repository} />}>
         <Route path="/" element={<TodayPage repository={repository} now={now} />} />
         <Route path="/plan" element={<PlanPage />} />
         <Route path="/history" element={<HistoryPage repository={repository} />} />

@@ -62,6 +62,7 @@ p {
 }
 
 .app-header,
+.app-notices,
 .app-content {
   width: min(100%, 760px);
   margin: 0 auto;
@@ -81,6 +82,70 @@ p {
 
 .app-content {
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+.app-notices {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.pwa-statuses {
+  display: grid;
+  gap: 8px;
+}
+
+.pwa-status,
+.pwa-update,
+.install-help {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.pwa-status {
+  color: var(--color-accent-dark);
+  font-weight: 700;
+}
+
+.pwa-update,
+.install-help {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pwa-update p,
+.install-help p {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+}
+
+.pwa-update .inline-error,
+.install-help .inline-error {
+  color: var(--color-danger);
+}
+
+.pwa-update .secondary-button,
+.install-help .text-button {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+
+@media (max-width: 480px) {
+  .pwa-update,
+  .install-help {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pwa-update .secondary-button,
+  .install-help .text-button {
+    width: 100%;
+  }
 }
 
 .tab-bar {

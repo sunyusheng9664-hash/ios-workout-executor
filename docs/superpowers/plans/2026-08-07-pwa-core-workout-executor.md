@@ -729,21 +729,21 @@ git commit -m "feat: install and run workouts offline"
 - Consumes: complete phase-one app.
 - Produces: repeatable verification, HTTPS deployment, and user-installed Home Screen Web App.
 
-- [ ] **Step 1: Write failing end-to-end tests**
+- [x] **Step 1: Write failing end-to-end tests**
 
 Use an iPhone-sized Playwright project. Cover fresh legs start, exact resume after page close, complete-to-push advance, recovery non-advance, double-confirm idempotency, backup export/import restore, corrupted backup rejection, offline reload after initial visit, and update banner that does not interrupt a draft.
 
-- [ ] **Step 2: Run E2E to verify RED**
+- [x] **Step 2: Run E2E to verify RED**
 
 Run `cd app && npx playwright install chromium && npm run test:e2e`.
 
 Expected: at least the offline/update and restore assertions fail before final wiring.
 
-- [ ] **Step 3: Add static hosting configuration**
+- [x] **Step 3: Add static hosting configuration**
 
 `netlify.toml` sets `command = "npm run build"`, `publish = "dist"`, SPA fallback `/* /index.html 200`, `Cache-Control: no-cache` for the Service Worker and manifest, and immutable one-year caching only for hashed assets. No environment variable or function is configured.
 
-- [ ] **Step 4: Run the full local verification**
+- [x] **Step 4: Run the full local verification**
 
 ```bash
 cd app
@@ -757,7 +757,7 @@ git diff --check
 
 Expected: all unit and E2E tests pass, production build succeeds, and `git diff --check` prints nothing.
 
-- [ ] **Step 5: Deploy to Netlify without adding personal data**
+- [x] **Step 5: Deploy to Netlify without adding personal data**
 
 Use the Netlify deployment workflow on `app/dist`. Confirm the resulting HTTPS site contains only static code, plan content, and exercise assets. Do not configure a database, identity provider, analytics, environment secret, or Tencent Cloud integration.
 
@@ -767,11 +767,11 @@ On the user's iPhone: open the HTTPS URL in Safari, Share → Add to Home Screen
 
 Also verify Dynamic Type, VoiceOver labels, dark mode, reduced motion, 44px targets, no image crop, and no personal data in network requests.
 
-- [ ] **Step 7: Update README with exact run and recovery instructions**
+- [x] **Step 7: Update README with exact run and recovery instructions**
 
 Document Node/npm versions actually used, `cd app && npm install`, `npm run dev`, `npm run verify`, `npm run test:e2e`, deployed HTTPS URL, iPhone install steps, local-data warning, backup/restore steps, phase-one exclusions, and the pointer to `docs/handoffs/tencent-cloud-sync-phase-2.md`.
 
-- [ ] **Step 8: Commit final verification**
+- [x] **Step 8: Commit final verification**
 
 ```bash
 git add app README.md

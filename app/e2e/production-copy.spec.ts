@@ -230,6 +230,14 @@ test('builds the production PWA directly into owned temporary storage', async ()
     await runProductionBuild(owner, process.cwd());
     expect((await stat(join(owner.buildDist, 'sw.js'))).isFile()).toBe(true);
     expect((await stat(join(owner.buildDist, 'manifest.webmanifest'))).isFile()).toBe(true);
+    const manifest = JSON.parse(
+      await readFile(join(owner.buildDist, 'manifest.webmanifest'), 'utf8')
+    ) as Record<string, unknown>;
+    expect(manifest).toMatchObject({
+      name: '训练执行器',
+      short_name: '训练执行器',
+      lang: 'zh-CN'
+    });
     expect(await optionalTreeDigest(workspaceDist)).toBe(before);
   }, () => cleanupOwnedFixture(owner));
   await expect(stat(owner.root)).rejects.toMatchObject({ code: 'ENOENT' });

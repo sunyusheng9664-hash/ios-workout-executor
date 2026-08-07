@@ -10,9 +10,9 @@ PWA 第一阶段已完成本地实现和自动化验证：
 - 训练草稿、完成记录和设置仅保存在浏览器 IndexedDB。
 - 已生成可安装的 manifest 和 Service Worker，首次联网初始化后可离线使用应用外壳、计划与 23 张动作图。
 - 已覆盖主训练轮转、恢复训练不推进主序列、精确续练、双击幂等、备份恢复、离线重载和训练中延后更新。
-- 静态托管配置已准备，但本仓库尚未执行外部部署。
+- 已作为纯静态站点部署到 Netlify；未启用数据库、账号、分析、函数或其他网络写入服务。
 
-部署 HTTPS 地址：**尚待 Task 9B 部署后填写**
+部署 HTTPS 地址：[https://workout-executor-sunyusheng9664.netlify.app](https://workout-executor-sunyusheng9664.netlify.app)
 
 Playwright 使用 iPhone 尺寸、触控开启的 Chromium 做自动化覆盖，不等同于真实 Mobile Safari。真机 iPhone Safari、添加到主屏幕、VoiceOver、动态字体、深色模式和减少动效仍是用户协助验收门槛。
 
@@ -40,9 +40,9 @@ npm run test:e2e
 
 ## iPhone 安装与离线使用
 
-Task 9B 完成 HTTPS 静态部署后：
+使用正式 HTTPS 地址安装：
 
-1. 先在 iPhone Safari 联网打开部署地址，等待页面显示“已可离线使用”。
+1. 先在 iPhone Safari 联网打开[训练执行器](https://workout-executor-sunyusheng9664.netlify.app)，等待页面显示“已可离线使用”。
 2. 点击 Safari 的“分享”，选择“添加到主屏幕”，确认“作为 Web App 打开”。
 3. 从主屏幕图标启动，再进行断网测试。如尚未完成首次联网初始化，离线时会提示“需要先联网完成初始化”。
 

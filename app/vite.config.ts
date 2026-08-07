@@ -13,6 +13,8 @@ export default defineConfig({
       },
       manifest: {
         name: '训练执行器',
+        short_name: '训练执行器',
+        lang: 'zh-CN',
         display: 'standalone',
         start_url: '/',
         theme_color: '#173F3A',

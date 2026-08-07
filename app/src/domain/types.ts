@@ -82,3 +82,40 @@ export interface WorkoutRecord {
   performances: ExercisePerformance[];
   note: string | null;
 }
+
+export interface UserSettings {
+  id: 'singleton';
+  installHelpDismissed: boolean;
+  lastBackupAt: string | null;
+  storagePersisted: boolean | null;
+}
+
+export interface AppMeta {
+  id: 'singleton';
+  schemaVersion: 1;
+  planVersion: '2026-08-06-v5';
+  installedAt: string;
+}
+
+export interface BackupEnvelope {
+  format: 'workout-executor-backup';
+  schemaVersion: 1;
+  exportedAt: string;
+  planVersion: string;
+  drafts: WorkoutDraft[];
+  records: WorkoutRecord[];
+  settings: UserSettings;
+}
+
+export interface WorkoutRepository {
+  getMeta(): Promise<AppMeta>;
+  getSettings(): Promise<UserSettings>;
+  saveSettings(settings: UserSettings): Promise<void>;
+  getActiveDraft(): Promise<WorkoutDraft | null>;
+  getRecords(): Promise<WorkoutRecord[]>;
+  startDraft(snapshot: WorkoutSnapshot, now: string): Promise<WorkoutDraft>;
+  updateDraftIndex(id: string, index: number, now: string): Promise<void>;
+  completeDraft(id: string, performances: ExercisePerformance[], note: string | null, now: string): Promise<WorkoutRecord>;
+  undoLatestCompletion(now: string): Promise<void>;
+  replaceAll(envelope: BackupEnvelope): Promise<void>;
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createBackup } from '../../data/backupService';
 import { SessionMachine } from '../../domain/sessionMachine';
@@ -111,10 +111,7 @@ export function WorkoutSessionPage({ repository, now = () => new Date() }: Worko
     }
   }, [draft, now, repository]);
 
-  const machine = useMemo(
-    () => new SessionMachine(currentIndex, draft?.snapshot.steps.length ?? 0),
-    [currentIndex, draft?.snapshot.steps.length]
-  );
+  const machine = new SessionMachine(currentIndex, draft?.snapshot.steps.length ?? 0);
   const safeIndex = machine.currentIndex;
   const step = draft?.snapshot.steps[safeIndex] ?? null;
   const previousPerformance = step ? findPreviousPerformance(records, step.exerciseId) : null;

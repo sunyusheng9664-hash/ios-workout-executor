@@ -13,8 +13,8 @@ export default defineConfig({
         start_url: '/',
         theme_color: '#173F3A',
         icons: [
-          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' }
+          { src: '/icons/app-icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/app-icon-512.png', sizes: '512x512', type: 'image/png' }
         ]
       }
     })

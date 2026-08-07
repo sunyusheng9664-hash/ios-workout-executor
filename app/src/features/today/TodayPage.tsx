@@ -24,6 +24,8 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [confirmingUndo, setConfirmingUndo] = useState(false);
+  const [undoing, setUndoing] = useState(false);
 
   const load = useCallback(() => {
     let active = true;
@@ -51,6 +53,12 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
     [resolution]
   );
   const lastWorkout = records?.find((record) => record.status === 'completed') ?? null;
+  const latestRecord = records?.[0] ?? null;
+  const currentDate = now();
+  const canUndoLatest = latestRecord?.status === 'completed' &&
+    new Date(latestRecord.completedAt).getFullYear() === currentDate.getFullYear() &&
+    new Date(latestRecord.completedAt).getMonth() === currentDate.getMonth() &&
+    new Date(latestRecord.completedAt).getDate() === currentDate.getDate();
   const weekStart = startOfLocalWeek(now());
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 7);
@@ -69,6 +77,21 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
     } catch {
       setError('无法开始训练，请重试。');
       setStarting(false);
+    }
+  };
+
+  const undoLatest = async () => {
+    if (!canUndoLatest || undoing) return;
+    setUndoing(true);
+    setError(null);
+    try {
+      await repository.undoLatestCompletion(now().toISOString());
+      setConfirmingUndo(false);
+      setLoadAttempt((value) => value + 1);
+    } catch {
+      setError('无法撤销这次完成记录，请重试。');
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -98,6 +121,22 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
         </div>
         {lastWorkout && <time dateTime={lastWorkout.completedAt}>{new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' }).format(new Date(lastWorkout.completedAt))}</time>}
       </section>
+
+      {canUndoLatest && (
+        <section className="undo-completion" aria-label="撤销完成记录">
+          {!confirmingUndo ? (
+            <button className="text-button" type="button" onClick={() => setConfirmingUndo(true)}>撤销刚才完成</button>
+          ) : (
+            <div className="undo-confirmation">
+              <p>确认撤销这次完成记录？</p>
+              <div>
+                <button className="text-button" type="button" onClick={() => setConfirmingUndo(false)} disabled={undoing}>取消</button>
+                <button className="secondary-button" type="button" onClick={() => void undoLatest()} disabled={undoing}>{undoing ? '正在撤销…' : '确认撤销'}</button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="surface-card" aria-label="本次训练内容">
         <div className="section-heading">

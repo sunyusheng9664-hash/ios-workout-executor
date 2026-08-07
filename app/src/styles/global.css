@@ -20,7 +20,8 @@ body {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
@@ -40,6 +41,11 @@ a:focus-visible,
 summary:focus-visible,
 input:focus-visible,
 label:focus-within {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+textarea:focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 3px;
 }
@@ -566,6 +572,257 @@ p {
   gap: 10px;
 }
 
+.workout-session-page,
+.completion-page {
+  width: min(100%, 680px);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+
+.workout-session-page {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.session-topbar {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.session-topbar p {
+  margin-bottom: 0;
+}
+
+.session-topbar h2 {
+  margin-bottom: 0;
+}
+
+.session-progress-copy {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.session-progress {
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  accent-color: var(--color-accent);
+  overflow: hidden;
+}
+
+.session-progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+}
+
+.session-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+.session-focus {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.session-focus > img {
+  display: block;
+  width: 100%;
+  max-height: min(38dvh, 360px);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
+  object-fit: contain;
+}
+
+.session-focus h1 {
+  margin-bottom: 0;
+  font-size: clamp(2rem, 9vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.session-prescription {
+  margin-bottom: 0;
+  color: var(--color-accent-dark);
+  font-size: 1.2rem;
+  font-weight: 760;
+}
+
+.session-guidance,
+.session-mistakes,
+.previous-performance {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.session-guidance h2 {
+  margin-bottom: 6px;
+  font-size: 1rem;
+}
+
+.session-guidance ul,
+.session-mistakes ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.session-guidance li + li,
+.session-mistakes li + li {
+  margin-top: 4px;
+}
+
+.session-mistakes summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+.previous-performance p {
+  margin-bottom: 0;
+}
+
+.safety-copy {
+  margin: 8px 0 0;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+}
+
+.session-actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 8px;
+  margin: 8px -16px calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  padding: 8px 16px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-background) 94%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+.completion-page {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.completion-page header h1,
+.completion-result h1 {
+  margin-bottom: 8px;
+  font-size: clamp(2rem, 8vw, 3rem);
+  line-height: 1.12;
+}
+
+.completion-page form,
+.performance-list {
+  display: grid;
+  gap: 12px;
+}
+
+.performance-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.performance-row legend {
+  padding: 0 4px;
+  color: var(--color-text);
+  font-weight: 760;
+}
+
+.performance-row label,
+.completion-note {
+  display: grid;
+  gap: 4px;
+  color: var(--color-muted);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.performance-row input,
+.completion-note textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.performance-deviation {
+  grid-column: 1 / -1;
+}
+
+.completion-note textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.completion-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.completion-feedback {
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+  font-size: 1.1rem;
+  font-weight: 760;
+}
+
+.completion-result {
+  align-content: center;
+}
+
+.undo-completion {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.undo-confirmation {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.undo-confirmation p {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.undo-confirmation > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 @media (max-width: 420px) {
   .app-header,
   .app-content {
@@ -587,5 +844,13 @@ p {
 
   .stats-grid {
     grid-template-columns: 1fr;
+  }
+
+  .performance-row {
+    grid-template-columns: 1fr;
+  }
+
+  .performance-deviation {
+    grid-column: auto;
   }
 }

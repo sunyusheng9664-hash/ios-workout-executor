@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { clearWorkoutState, moveToCompletion, openToday, startVisibleWorkout } from './helpers';
+import { clearWorkoutState, moveToCompletion, openToday, readWorkoutState, startVisibleWorkout } from './helpers';
 
 test('a downloaded backup restores history, sequence, and exact draft after the guarded import flow', async ({ page }) => {
   await openToday(page);
+  await page.getByRole('button', { name: '不再提示' }).click();
   await startVisibleWorkout(page);
   await moveToCompletion(page);
   await page.getByRole('button', { name: '确认完成' }).click();
@@ -25,30 +26,74 @@ test('a downloaded backup restores history, sequence, and exact draft after the 
   expect(exportedBackupPath).not.toBeNull();
   await expect(page.getByText('备份已下载。')).toBeVisible();
 
-  await clearWorkoutState(page);
+  const protectedState = await readWorkoutState(page);
+  expect(protectedState.records).toHaveLength(1);
+  expect(protectedState.draft).toMatchObject({
+    currentStepIndex: 1,
+    snapshot: { templateId: 'push' }
+  });
+  expect(protectedState.settings).toMatchObject({
+    installHelpDismissed: true,
+    lastBackupAt: expect.any(String)
+  });
+
   await page.getByLabel('选择备份文件').setInputFiles({
     name: 'corrupted-backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from('{"schemaVersion": 1, "format": "broken"}')
   });
   await expect(page.getByText('无法读取这个备份文件，请选择有效的 JSON 备份。')).toBeVisible();
+  expect(await readWorkoutState(page)).toEqual(protectedState);
   await page.getByRole('button', { name: '关闭' }).click();
   await page.getByRole('link', { name: '今日' }).click();
-  await expect(page.getByRole('heading', { name: '腿 + 核心' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '开始本次训练' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '胸 + 肩 + 三头' })).toBeVisible();
+  await page.getByRole('button', { name: '继续训练' }).click();
+  await expect(page.getByRole('heading', { name: '弹力带过顶绕环' })).toBeVisible();
+  await expect(page.getByText(/动作 2 \/ /)).toBeVisible();
+  await page.getByRole('button', { name: '退出训练' }).click();
   await page.getByRole('link', { name: '历史' }).click();
-  await expect(page.getByText('还没有训练记录。')).toBeVisible();
+  await expect(page.getByText('累计主训练 1 次')).toBeVisible();
 
   await page.getByRole('button', { name: '设置' }).click();
+  await clearWorkoutState(page);
+  const beforeValidImport = await readWorkoutState(page);
+  expect(beforeValidImport).toMatchObject({
+    draft: null,
+    records: [],
+    settings: {
+      installHelpDismissed: true,
+      lastBackupAt: expect.any(String)
+    }
+  });
   await page.getByLabel('选择备份文件').setInputFiles(exportedBackupPath!);
   await expect(page.getByText('新增 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: '我已保存备份，继续导入' })).toHaveCount(0);
+  expect(await readWorkoutState(page)).toEqual(beforeValidImport);
+
+  const secondConfirmation = page.getByRole('button', { name: '我已保存备份，继续导入' });
   const preImportDownloadPromise = page.waitForEvent('download');
+  const firstGate = Promise.race([
+    preImportDownloadPromise.then(() => 'download'),
+    secondConfirmation.waitFor({ state: 'visible' }).then(() => 'confirmation')
+  ]);
   await page.getByRole('button', { name: '生成导入前备份' }).click();
-  await preImportDownloadPromise;
+  expect(await firstGate).toBe('download');
+  const preImportDownload = await preImportDownloadPromise;
+  expect(preImportDownload.suggestedFilename()).toMatch(/^workout-executor-backup-.*\.json$/);
+  expect(await preImportDownload.path()).not.toBeNull();
   await expect(page.getByText('导入前备份已下载，请确认保存后继续。')).toBeVisible();
-  await expect(page.getByRole('button', { name: '我已保存备份，继续导入' })).toBeVisible();
-  await page.getByRole('button', { name: '我已保存备份，继续导入' }).click();
+  await expect(secondConfirmation).toBeVisible();
+  expect(await readWorkoutState(page)).toEqual(beforeValidImport);
+
+  await secondConfirmation.click();
   await expect(page.getByText('导入完成。')).toBeVisible();
+  const afterImport = await readWorkoutState(page);
+  expect(afterImport.records).toEqual(protectedState.records);
+  expect(afterImport.draft).toEqual(protectedState.draft);
+  expect(afterImport.settings).toMatchObject({
+    installHelpDismissed: true,
+    lastBackupAt: expect.any(String)
+  });
   await page.getByRole('button', { name: '关闭' }).click();
 
   await expect(page.getByText('累计主训练 1 次')).toBeVisible();

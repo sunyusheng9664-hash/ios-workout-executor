@@ -36,7 +36,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`npm run verify` 依次执行静态检查、单元/集成测试和生产构建。`npm run test:e2e` 会先构建生产产物，再用本地 preview 服务验证真实 IndexedDB 和 Service Worker。
+`npm run verify` 依次执行静态检查、单元/集成测试和生产构建。`npm run test:e2e` 会先构建生产产物，将其复制到系统临时目录，再用本地 preview 服务验证真实 IndexedDB 和 Service Worker；测试中的更新模拟不会修改仓库内的 `app/dist`。
 
 ## iPhone 安装与离线使用
 

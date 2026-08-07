@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { WorkoutDraft, WorkoutSnapshot } from '../src/domain/types';
+import type { UserSettings, WorkoutDraft, WorkoutRecord, WorkoutSnapshot } from '../src/domain/types';
 
 export const DATABASE_NAME = 'workout-executor';
 
@@ -72,6 +72,38 @@ export async function clearWorkoutState(page: Page): Promise<void> {
       transaction.addEventListener('error', () => reject(transaction.error));
     });
     database.close();
+  }, DATABASE_NAME);
+}
+
+export interface BrowserWorkoutState {
+  draft: WorkoutDraft | null;
+  records: WorkoutRecord[];
+  settings: UserSettings;
+}
+
+export async function readWorkoutState(page: Page): Promise<BrowserWorkoutState> {
+  return page.evaluate(async (databaseName) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 1);
+      request.addEventListener('success', () => resolve(request.result));
+      request.addEventListener('error', () => reject(request.error));
+    });
+    const transaction = database.transaction(['drafts', 'records', 'settings']);
+    const read = <T,>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
+      request.addEventListener('success', () => resolve(request.result));
+      request.addEventListener('error', () => reject(request.error));
+    });
+    const [draft, records, settings] = await Promise.all([
+      read(transaction.objectStore('drafts').get('active')),
+      read(transaction.objectStore('records').getAll()),
+      read(transaction.objectStore('settings').get('singleton'))
+    ]);
+    database.close();
+    return {
+      draft: (draft as WorkoutDraft | undefined) ?? null,
+      records: records as WorkoutRecord[],
+      settings: settings as UserSettings
+    };
   }, DATABASE_NAME);
 }
 

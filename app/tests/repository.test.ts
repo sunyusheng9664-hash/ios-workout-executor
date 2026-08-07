@@ -90,19 +90,43 @@ describe('WorkoutRepository', () => {
     });
   });
 
-  it('completes a draft atomically and rejects a repeated confirmation', async () => {
+  it('allows exactly one concurrent confirmation and rejects the duplicate as already completed', async () => {
     const repository = await repositoryForTest();
     const draft = await repository.startDraft(legsSnapshot(), '2026-08-07T08:00:00.000Z');
     const completedAt = '2026-08-07T09:00:00.000Z';
 
-    await expect(repository.completeDraft(draft.id, [], null, completedAt)).resolves.toMatchObject({
-      id: draft.id,
-      status: 'completed',
-      completedAt
+    const results = await Promise.allSettled([
+      repository.completeDraft(draft.id, [], null, completedAt),
+      repository.completeDraft(draft.id, [], null, completedAt)
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(results.find((result) => result.status === 'fulfilled')).toMatchObject({
+      status: 'fulfilled',
+      value: { id: draft.id, status: 'completed', completedAt }
+    });
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+      status: 'rejected',
+      reason: expect.objectContaining({ message: 'ALREADY_COMPLETED' })
     });
     await expect(repository.getActiveDraft()).resolves.toBeNull();
     await expect(repository.getRecords()).resolves.toHaveLength(1);
-    await expect(repository.completeDraft(draft.id, [], null, completedAt)).rejects.toThrow('ALREADY_COMPLETED');
+  });
+
+  it('rolls back completion when IndexedDB cannot clone a record value', async () => {
+    const repository = await repositoryForTest();
+    const draft = await repository.startDraft(legsSnapshot(), '2026-08-07T08:00:00.000Z');
+    const unserializablePerformance: ExercisePerformance = {
+      ...blankPerformance(),
+      deviationNote: (() => undefined) as unknown as string | null
+    };
+
+    await expect(
+      repository.completeDraft(draft.id, [unserializablePerformance], null, '2026-08-07T09:00:00.000Z')
+    ).rejects.toMatchObject({ name: 'DataCloneError' });
+    await expect(repository.getRecords()).resolves.toHaveLength(0);
+    await expect(repository.getActiveDraft()).resolves.toMatchObject({ id: draft.id });
   });
 
   it('preserves blank performance values as null', async () => {

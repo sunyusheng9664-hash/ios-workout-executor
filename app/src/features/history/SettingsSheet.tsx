@@ -86,19 +86,33 @@ export function SettingsSheet({
   }, []);
 
   useEffect(() => {
+    if (working) dialogRef.current?.focus();
+  }, [working]);
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (!working) onClose();
+        if (working) {
+          event.preventDefault();
+          dialogRef.current?.focus();
+        } else onClose();
         return;
       }
       if (event.key !== 'Tab') return;
       const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
         'button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
       ) ?? []).filter((element) => !element.hasAttribute('hidden'));
-      if (focusable.length === 0) return;
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialogRef.current?.focus();
+        return;
+      }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (document.activeElement === dialogRef.current) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -227,7 +241,7 @@ export function SettingsSheet({
 
   return createPortal(
     <div ref={backdropRef} className="sheet-backdrop">
-      <section ref={dialogRef} className="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <section ref={dialogRef} className="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabIndex={-1}>
         <header className="sheet-header">
           <h2 id="settings-title">设置与备份</h2>
           <button ref={closeRef} className="text-button" type="button" disabled={working} onClick={() => { if (!working) onClose(); }}>关闭</button>

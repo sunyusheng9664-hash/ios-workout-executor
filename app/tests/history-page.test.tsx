@@ -235,6 +235,42 @@ describe('HistoryPage', () => {
     expect(opener).toHaveFocus();
   });
 
+  it('keeps focus on the dialog while a slow operation disables every control', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+    const settings = await repository.getSettings();
+    let resolveDownload!: () => void;
+    const pendingDownload = new Promise<void>((resolve) => { resolveDownload = resolve; });
+
+    render(
+      <SettingsSheet
+        repository={repository}
+        settings={settings}
+        now={() => new Date('2026-08-07T12:00:00.000Z')}
+        onClose={() => undefined}
+        onChanged={() => undefined}
+        downloadBackup={() => pendingDownload}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: '导出备份' }));
+
+    const dialog = screen.getByRole('dialog', { name: '设置与备份' });
+    expect(screen.getByRole('button', { name: '关闭' })).toBeDisabled();
+    expect(dialog).toHaveAttribute('tabindex', '-1');
+    expect(dialog).toHaveFocus();
+    expect(fireEvent.keyDown(dialog, { key: 'Tab' })).toBe(false);
+    expect(dialog).toHaveFocus();
+    expect(fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })).toBe(false);
+    expect(dialog).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: '设置与备份' })).toBeInTheDocument();
+    expect(dialog).toHaveFocus();
+
+    await act(async () => { resolveDownload(); });
+    expect(await screen.findByText('备份已下载。')).toBeInTheDocument();
+  });
+
   it('cannot close during a pending download and ignores completion after unmount', async () => {
     const user = userEvent.setup();
     const repository = await repositoryForTest();

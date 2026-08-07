@@ -7,17 +7,19 @@ import { HistoryPage } from '../features/history/HistoryPage';
 import { WorkoutSessionPage } from '../features/session/WorkoutSessionPage';
 import { CompletionPage } from '../features/session/CompletionPage';
 import type { WorkoutRepository } from '../domain/types';
+import { pwaController as defaultPwaController, type PwaController } from '../pwa/registerServiceWorker';
 
 interface AppRoutesProps {
   repository: WorkoutRepository;
   now?: () => Date;
+  pwaController?: PwaController;
 }
 
-export function AppRoutes({ repository, now }: AppRoutesProps) {
+export function AppRoutes({ repository, now, pwaController = defaultPwaController }: AppRoutesProps) {
   return (
     <Routes>
-      <Route element={<AppShell repository={repository} />}>
-        <Route path="/" element={<TodayPage repository={repository} now={now} />} />
+      <Route element={<AppShell repository={repository} pwaController={pwaController} />}>
+        <Route path="/" element={<TodayPage repository={repository} now={now} pwaController={pwaController} />} />
         <Route path="/plan" element={<PlanPage />} />
         <Route path="/history" element={<HistoryPage repository={repository} />} />
       </Route>

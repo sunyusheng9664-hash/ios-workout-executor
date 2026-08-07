@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from '../src/app/AppShell';
+import { AppRoutes } from '../src/app/routes';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 import { composeWorkout } from '../src/domain/composeWorkout';
 import type { WorkoutRepository } from '../src/domain/types';
@@ -14,6 +15,7 @@ import {
 } from '../src/pwa/registerServiceWorker';
 
 const databaseNames: string[] = [];
+const controllers: PwaController[] = [];
 
 const deleteDatabase = (name: string): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -49,21 +51,28 @@ const setOnline = (online: boolean) => {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: online });
 };
 
-const registrationHarness = () => {
+const registrationHarness = (
+  providedUpdateSW?: ReturnType<typeof vi.fn>,
+  providedReloadPage?: ReturnType<typeof vi.fn>
+) => {
   let callbacks: ServiceWorkerRegistrationOptions | null = null;
-  const updateSW = vi.fn(async (_reloadPage?: boolean) => undefined);
+  const updateSW = providedUpdateSW ?? vi.fn(async (_reloadPage?: boolean) => undefined);
   const registerSW = vi.fn((options: ServiceWorkerRegistrationOptions) => {
     callbacks = options;
     return updateSW;
   });
-  const controller = createPwaController();
+  const reloadPage = providedReloadPage ?? vi.fn();
+  const controller = createPwaController({ reloadPage });
+  controllers.push(controller);
   controller.register(registerSW);
   return {
     controller,
     updateSW,
+    reloadPage,
     registerSW,
     offlineReady: () => callbacks?.onOfflineReady(),
-    needRefresh: () => callbacks?.onNeedRefresh()
+    needRefresh: () => callbacks?.onNeedRefresh(),
+    needReload: () => callbacks?.onNeedReload?.()
   };
 };
 
@@ -78,6 +87,17 @@ const renderShell = (repository: WorkoutRepository, controller: PwaController) =
     </MemoryRouter>
   );
 
+const renderTodayShell = (repository: WorkoutRepository, controller: PwaController) =>
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <AppRoutes
+        repository={repository}
+        now={() => new Date('2026-08-07T08:00:00.000Z')}
+        pwaController={controller}
+      />
+    </MemoryRouter>
+  );
+
 beforeEach(() => {
   setStandalone(false);
   setOnline(true);
@@ -85,6 +105,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup();
+  controllers.splice(0).forEach((controller) => controller.dispose());
   vi.restoreAllMocks();
   delete (navigator as Navigator & { standalone?: boolean }).standalone;
   await Promise.all(databaseNames.splice(0).map(deleteDatabase));
@@ -168,7 +189,10 @@ describe('offline and safe update state', () => {
     const harness = registrationHarness();
     renderShell(repository, harness.controller);
 
-    expect(harness.registerSW).toHaveBeenCalledWith(expect.objectContaining({ immediate: true }));
+    expect(harness.registerSW).toHaveBeenCalledWith(expect.objectContaining({
+      immediate: true,
+      onNeedReload: expect.any(Function)
+    }));
     harness.needRefresh();
 
     expect(await screen.findByText('发现新版本')).toBeInTheDocument();
@@ -240,5 +264,161 @@ describe('offline and safe update state', () => {
     await user.click(screen.getByRole('button', { name: '立即更新' }));
     await waitFor(() => expect(harness.updateSW).toHaveBeenCalledWith(true));
     expect(getActiveDraft).toHaveBeenCalledTimes(3);
+  });
+
+  it('blocks a real workout start after the updater accepts and before controlling arrives', async () => {
+    const repository = await repositoryForTest();
+    const harness = registrationHarness();
+    const user = userEvent.setup();
+    renderTodayShell(repository, harness.controller);
+    await screen.findByRole('button', { name: '开始本次训练' });
+    harness.needRefresh();
+
+    await user.click(await screen.findByRole('button', { name: '立即更新' }));
+    await waitFor(() => expect(harness.updateSW).toHaveBeenCalledTimes(1));
+    const blockedStart = screen.getAllByRole('button', { name: '等待安全更新…' })
+      .find((button) => button.classList.contains('primary-action'));
+    expect(blockedStart).toBeDisabled();
+    await user.click(blockedStart!);
+
+    await expect(repository.getActiveDraft()).resolves.toBeNull();
+    expect(screen.getByRole('heading', { name: '腿 + 核心' })).toBeInTheDocument();
+    expect(harness.reloadPage).not.toHaveBeenCalled();
+  });
+
+  it('does not send a second update while the first accepted update is waiting to control', async () => {
+    const repository = await repositoryForTest();
+    const harness = registrationHarness();
+    const user = userEvent.setup();
+    renderShell(repository, harness.controller);
+    harness.needRefresh();
+    const update = await screen.findByRole('button', { name: '立即更新' });
+
+    await user.click(update);
+    await user.click(update);
+
+    expect(harness.updateSW).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers an explicit safe reload if controlling never arrives and rechecks the draft first', async () => {
+    const repository = await repositoryForTest();
+    const harness = registrationHarness();
+    const user = userEvent.setup();
+    const view = renderShell(repository, harness.controller);
+    harness.needRefresh();
+    await user.click(await screen.findByRole('button', { name: '立即更新' }));
+    const manualReload = await screen.findByRole('button', { name: '重新载入应用' });
+    const draft = await repository.startDraft(
+      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      '2026-08-07T08:00:00.000Z'
+    );
+
+    await user.click(manualReload);
+
+    expect(await screen.findByRole('button', { name: '完成训练后更新' })).toBeDisabled();
+    expect(harness.reloadPage).not.toHaveBeenCalled();
+
+    await repository.completeDraft(draft.id, [], null, '2026-08-07T09:00:00.000Z');
+    view.unmount();
+    renderShell(repository, harness.controller);
+    await user.click(await screen.findByRole('button', { name: '重新载入应用' }));
+    expect(harness.reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts an accepted reload at most once', () => {
+    const harness = registrationHarness();
+    harness.needReload();
+
+    harness.controller.reloadPage();
+    harness.controller.reloadPage();
+
+    expect(harness.reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows an accepted reload to be retried if navigation throws synchronously', () => {
+    const reloadPage = vi.fn()
+      .mockImplementationOnce(() => { throw new Error('RELOAD_FAILED'); })
+      .mockImplementationOnce(() => undefined);
+    const harness = registrationHarness(undefined, reloadPage);
+    harness.needReload();
+
+    expect(() => harness.controller.reloadPage()).toThrow('RELOAD_FAILED');
+    expect(() => harness.controller.reloadPage()).not.toThrow();
+
+    expect(reloadPage).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks the final draft state on controlling and defers reload until training completes', async () => {
+    const repository = await repositoryForTest();
+    const harness = registrationHarness();
+    const user = userEvent.setup();
+    const view = renderShell(repository, harness.controller);
+    harness.needRefresh();
+    await user.click(await screen.findByRole('button', { name: '立即更新' }));
+    const draft = await repository.startDraft(
+      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      '2026-08-07T08:00:00.000Z'
+    );
+
+    harness.needReload();
+
+    expect(await screen.findByRole('button', { name: '完成训练后更新' })).toBeDisabled();
+    expect(harness.reloadPage).not.toHaveBeenCalled();
+
+    await repository.completeDraft(draft.id, [], null, '2026-08-07T09:00:00.000Z');
+    view.unmount();
+    renderShell(repository, harness.controller);
+    await waitFor(() => expect(harness.reloadPage).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps an existing workout resumable while a controlling update waits', async () => {
+    const repository = await repositoryForTest();
+    await repository.startDraft(
+      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      '2026-08-07T08:00:00.000Z'
+    );
+    const harness = registrationHarness();
+    const user = userEvent.setup();
+    harness.needReload();
+    renderTodayShell(repository, harness.controller);
+
+    const resume = await screen.findByRole('button', { name: '继续训练' });
+    expect(resume).toBeEnabled();
+    await user.click(resume);
+
+    expect(await screen.findByRole('heading', { name: '泡沫轴放松目标区域' })).toBeInTheDocument();
+    await expect(repository.getActiveDraft()).resolves.not.toBeNull();
+    expect(harness.reloadPage).not.toHaveBeenCalled();
+  });
+
+  it('releases the global update gate when sending the update fails', async () => {
+    const repository = await repositoryForTest();
+    const updateSW = vi.fn(async () => { throw new Error('UPDATE_FAILED'); });
+    const harness = registrationHarness(updateSW);
+    const user = userEvent.setup();
+    renderTodayShell(repository, harness.controller);
+    await screen.findByRole('button', { name: '开始本次训练' });
+    harness.needRefresh();
+
+    await user.click(await screen.findByRole('button', { name: '立即更新' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('无法确认训练状态，请稍后重试');
+    const start = screen.getByRole('button', { name: '开始本次训练' });
+    expect(start).toBeEnabled();
+    await user.click(start);
+    await expect(repository.getActiveDraft()).resolves.not.toBeNull();
+  });
+
+  it('removes its browser connectivity listeners when disposed', () => {
+    const harness = registrationHarness();
+    harness.controller.dispose();
+
+    window.dispatchEvent(new Event('offline'));
+    harness.needRefresh();
+    harness.offlineReady();
+
+    expect(harness.controller.getSnapshot().online).toBe(true);
+    expect(harness.controller.getSnapshot().needRefresh).toBe(false);
+    expect(harness.controller.getSnapshot().offlineReady).toBe(false);
   });
 });

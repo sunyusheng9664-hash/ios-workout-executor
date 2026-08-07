@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { composeWorkout } from '../../domain/composeWorkout';
 import { resolveNextWorkout } from '../../domain/resolveNextWorkout';
 import { workoutPlanV5 } from '../../domain/workoutPlanV5';
 import type { WorkoutDraft, WorkoutRecord, WorkoutRepository } from '../../domain/types';
+import { pwaController as defaultPwaController, type PwaController } from '../../pwa/registerServiceWorker';
 
 interface TodayPageProps {
   repository: WorkoutRepository;
   now?: () => Date;
+  pwaController?: PwaController;
 }
 
 const startOfLocalWeek = (date: Date): Date => {
@@ -17,8 +19,13 @@ const startOfLocalWeek = (date: Date): Date => {
   return start;
 };
 
-export function TodayPage({ repository, now = () => new Date() }: TodayPageProps) {
+export function TodayPage({ repository, now = () => new Date(), pwaController = defaultPwaController }: TodayPageProps) {
   const navigate = useNavigate();
+  const pwaState = useSyncExternalStore(
+    pwaController.subscribe,
+    pwaController.getSnapshot,
+    pwaController.getSnapshot
+  );
   const [records, setRecords] = useState<WorkoutRecord[] | null>(null);
   const [draft, setDraft] = useState<WorkoutDraft | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -70,6 +77,7 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
 
   const begin = async () => {
     if (!resolution || !preview || starting) return;
+    if (resolution.mode === 'start' && pwaController.getSnapshot().updatePending) return;
     setStarting(true);
     setError(null);
     try {
@@ -80,6 +88,8 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
       setStarting(false);
     }
   };
+
+  const updateBlocksNewWorkout = resolution?.mode === 'start' && pwaState.updatePending;
 
   const undoLatest = async () => {
     if (!canUndoLatest || undoingRef.current) return;
@@ -164,8 +174,17 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
       </section>
 
       {error && <p className="inline-error" role="alert">{error}</p>}
-      <button className="primary-button primary-action" type="button" onClick={() => void begin()} disabled={starting}>
-        {starting ? '正在准备…' : resolution.mode === 'resume' ? '继续训练' : '开始本次训练'}
+      <button
+        className="primary-button primary-action"
+        type="button"
+        onClick={() => void begin()}
+        disabled={starting || updateBlocksNewWorkout}
+      >
+        {starting
+          ? '正在准备…'
+          : updateBlocksNewWorkout
+            ? '等待安全更新…'
+            : resolution.mode === 'resume' ? '继续训练' : '开始本次训练'}
       </button>
       <p className="weekly-count">本周主训练 <strong>{weeklyMainCount}/4</strong></p>
     </div>

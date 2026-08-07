@@ -30,6 +30,7 @@ function PwaStatus({ repository, pwaController }: Required<AppShellProps>) {
       setHasActiveDraft(null);
       return;
     }
+    if (state.reloadReady) return;
     let active = true;
     repository.getActiveDraft()
       .then((draft) => {
@@ -39,21 +40,43 @@ function PwaStatus({ repository, pwaController }: Required<AppShellProps>) {
         if (active) setUpdateError(true);
       });
     return () => { active = false; };
-  }, [repository, state.needRefresh]);
+  }, [repository, state.needRefresh, state.reloadReady]);
+
+  useEffect(() => {
+    if (!state.reloadReady) return;
+    let active = true;
+    setChecking(true);
+    setUpdateError(false);
+    repository.getActiveDraft()
+      .then((draft) => {
+        if (!active) return;
+        setHasActiveDraft(Boolean(draft));
+        if (!draft) pwaController.reloadPage();
+      })
+      .catch(() => {
+        if (active) setUpdateError(true);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => { active = false; };
+  }, [pwaController, repository, state.reloadReady]);
 
   const applyUpdate = async () => {
-    if (checking) return;
+    if (checking || !pwaController.beginUpdate()) return;
     setChecking(true);
     setUpdateError(false);
     try {
       const draft = await repository.getActiveDraft();
       if (draft) {
         setHasActiveDraft(true);
+        pwaController.cancelUpdate();
         return;
       }
       setHasActiveDraft(false);
       await pwaController.applyUpdate();
     } catch {
+      pwaController.cancelUpdate();
       setUpdateError(true);
     } finally {
       setChecking(false);
@@ -65,7 +88,9 @@ function PwaStatus({ repository, pwaController }: Required<AppShellProps>) {
     setChecking(true);
     setUpdateError(false);
     try {
-      setHasActiveDraft(Boolean(await repository.getActiveDraft()));
+      const draft = await repository.getActiveDraft();
+      setHasActiveDraft(Boolean(draft));
+      if ((state.reloadReady || state.manualReloadAvailable) && !draft) pwaController.reloadPage();
     } catch {
       setHasActiveDraft(null);
       setUpdateError(true);
@@ -91,8 +116,15 @@ function PwaStatus({ repository, pwaController }: Required<AppShellProps>) {
           <button
             className="secondary-button"
             type="button"
-            disabled={checking || hasActiveDraft === true || (hasActiveDraft === null && !updateError)}
-            onClick={() => void (updateError ? retryDraftCheck() : applyUpdate())}
+            disabled={
+              checking
+              || hasActiveDraft === true
+              || (hasActiveDraft === null && !updateError)
+              || (state.updatePending && !state.manualReloadAvailable && !updateError)
+            }
+            onClick={() => void (
+              updateError || state.manualReloadAvailable ? retryDraftCheck() : applyUpdate()
+            )}
           >
             {checking
               ? '正在确认…'
@@ -100,7 +132,11 @@ function PwaStatus({ repository, pwaController }: Required<AppShellProps>) {
                 ? '重新确认'
                 : hasActiveDraft
                   ? '完成训练后更新'
-                  : hasActiveDraft === null ? '正在确认…' : '立即更新'}
+                  : state.manualReloadAvailable
+                    ? '重新载入应用'
+                  : state.updatePending
+                    ? '等待安全更新…'
+                    : hasActiveDraft === null ? '正在确认…' : '立即更新'}
           </button>
         </div>
       )}

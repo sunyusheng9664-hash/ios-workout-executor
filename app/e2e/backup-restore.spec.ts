@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { clearWorkoutState, moveToCompletion, openToday, readWorkoutState, startVisibleWorkout } from './helpers';
 
-test('a downloaded backup restores history, sequence, and exact draft after the guarded import flow', async ({ page }) => {
+test('a readable browser download plus explicit user confirmation restores the exact protected state', async ({ page }) => {
   await openToday(page);
   await page.getByRole('button', { name: '不再提示' }).click();
   await startVisibleWorkout(page);
@@ -80,7 +81,12 @@ test('a downloaded backup restores history, sequence, and exact draft after the 
   expect(await firstGate).toBe('download');
   const preImportDownload = await preImportDownloadPromise;
   expect(preImportDownload.suggestedFilename()).toMatch(/^workout-executor-backup-.*\.json$/);
-  expect(await preImportDownload.path()).not.toBeNull();
+  const preImportPath = await preImportDownload.path();
+  expect(preImportPath).not.toBeNull();
+  expect(JSON.parse(await readFile(preImportPath!, 'utf8'))).toMatchObject({
+    format: 'workout-executor-backup',
+    schemaVersion: 1
+  });
   await expect(page.getByText('导入前备份已下载，请确认保存后继续。')).toBeVisible();
   await expect(secondConfirmation).toBeVisible();
   expect(await readWorkoutState(page)).toEqual(beforeValidImport);

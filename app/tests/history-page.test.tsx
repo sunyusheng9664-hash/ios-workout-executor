@@ -134,6 +134,16 @@ describe('HistoryPage', () => {
     const user = userEvent.setup();
     const repository = await repositoryForTest();
     const settings = await repository.getSettings();
+    let replaceCalls = 0;
+    const guardedRepository = {
+      ...repository,
+      replaceAll: async (...args: Parameters<typeof repository.replaceAll>) => {
+        replaceCalls += 1;
+        return repository.replaceAll(...args);
+      }
+    };
+    let resolveDownload!: () => void;
+    const pendingDownload = new Promise<void>((resolve) => { resolveDownload = resolve; });
     const incoming: BackupEnvelope = {
       format: 'workout-executor-backup',
       schemaVersion: 1,
@@ -146,9 +156,9 @@ describe('HistoryPage', () => {
 
     render(
       <HistoryPage
-        repository={repository}
+        repository={guardedRepository}
         now={() => new Date('2026-08-07T12:00:00.000Z')}
-        downloadBackup={async () => undefined}
+        downloadBackup={() => pendingDownload}
       />
     );
     await screen.findByRole('heading', { name: '训练历史' });
@@ -159,11 +169,18 @@ describe('HistoryPage', () => {
     );
     await user.click(await screen.findByRole('button', { name: '生成导入前备份' }));
 
+    expect(screen.queryByRole('button', { name: '我已保存备份，继续导入' })).not.toBeInTheDocument();
+    expect(replaceCalls).toBe(0);
+    expect(await repository.getRecords()).toHaveLength(0);
+
+    await act(async () => { resolveDownload(); });
     expect(await screen.findByRole('button', { name: '我已保存备份，继续导入' })).toBeInTheDocument();
+    expect(replaceCalls).toBe(0);
     expect(await repository.getRecords()).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: '我已保存备份，继续导入' }));
     expect(await screen.findByText('导入完成。')).toBeInTheDocument();
+    expect(replaceCalls).toBe(1);
     expect(await repository.getRecords()).toHaveLength(1);
   });
 

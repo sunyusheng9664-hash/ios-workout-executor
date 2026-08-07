@@ -1,14 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve } from 'node:path';
-import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openToday, startVisibleWorkout, waitForServiceWorkerControl } from './helpers';
+import { readOwnedRun } from './production-server.js';
 
-const servedDist = process.env.WORKOUT_E2E_DIST_DIR;
-if (!servedDist) throw new Error('WORKOUT_E2E_DIST_DIR_NOT_CONFIGURED');
-const workspaceServiceWorkerPath = resolve(process.cwd(), 'dist/sw.js');
-const servedServiceWorkerPath = join(servedDist, 'sw.js');
+const runToken = process.env.WORKOUT_E2E_RUN_TOKEN;
+if (!runToken) throw new Error('WORKOUT_E2E_RUN_TOKEN_NOT_CONFIGURED');
 const digest = async (path: string): Promise<string> =>
   createHash('sha256').update(await readFile(path)).digest('hex');
 
@@ -33,9 +31,9 @@ test('the production service worker keeps the shell, plan, and exercise image us
 });
 
 test('a real waiting service worker defers reload while a draft stays resumable', async ({ page }) => {
-  expect(resolve(servedDist)).not.toBe(resolve(process.cwd(), 'dist'));
-  const pathWithinTemporaryRoot = relative(resolve(tmpdir()), resolve(servedDist));
-  expect(isAbsolute(pathWithinTemporaryRoot) || pathWithinTemporaryRoot.startsWith('..')).toBe(false);
+  const owner = await readOwnedRun(runToken);
+  const builtServiceWorkerPath = join(owner.buildDist, 'sw.js');
+  const servedServiceWorkerPath = join(owner.servedDist, 'sw.js');
   await openToday(page);
   await waitForServiceWorkerControl(page);
   await startVisibleWorkout(page);
@@ -43,13 +41,13 @@ test('a real waiting service worker defers reload while a draft stays resumable'
   await page.getByRole('button', { name: '退出训练' }).click();
   await expect(page.getByRole('button', { name: '继续训练' })).toBeVisible();
 
-  const workspaceHash = await digest(workspaceServiceWorkerPath);
+  const buildHash = await digest(builtServiceWorkerPath);
   const originalServedWorker = await readFile(servedServiceWorkerPath, 'utf8');
-  expect(await digest(servedServiceWorkerPath)).toBe(workspaceHash);
+  expect(await digest(servedServiceWorkerPath)).toBe(buildHash);
   try {
     await writeFile(servedServiceWorkerPath, `${originalServedWorker}\n// e2e-update-${Date.now()}\n`, 'utf8');
-    expect(await digest(servedServiceWorkerPath)).not.toBe(workspaceHash);
-    expect(await digest(workspaceServiceWorkerPath)).toBe(workspaceHash);
+    expect(await digest(servedServiceWorkerPath)).not.toBe(buildHash);
+    expect(await digest(builtServiceWorkerPath)).toBe(buildHash);
     await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.ready;
       await registration.update();
@@ -68,6 +66,6 @@ test('a real waiting service worker defers reload while a draft stays resumable'
     await expect(page).toHaveURL(/\/workout$/);
   } finally {
     await writeFile(servedServiceWorkerPath, originalServedWorker, 'utf8');
-    expect(await digest(workspaceServiceWorkerPath)).toBe(workspaceHash);
+    expect(await digest(builtServiceWorkerPath)).toBe(buildHash);
   }
 });

@@ -1,27 +1,18 @@
 import { defineConfig } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { basename, dirname, join, resolve } from 'node:path';
-import { tmpdir } from 'node:os';
 
 delete process.env.NO_COLOR;
+delete process.env.WORKOUT_E2E_TEMP_ROOT;
+delete process.env.WORKOUT_E2E_DIST_DIR;
 
-const temporaryRootName = /^workout-executor-e2e-\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const inheritedTemporaryRoot = process.env.WORKOUT_E2E_TEMP_ROOT;
-if (inheritedTemporaryRoot) {
-  const resolvedInheritedRoot = resolve(inheritedTemporaryRoot);
-  if (dirname(resolvedInheritedRoot) !== resolve(tmpdir()) || !temporaryRootName.test(basename(resolvedInheritedRoot))) {
-    throw new Error('UNSAFE_E2E_TEMP_ROOT');
-  }
-}
-const temporaryRoot = inheritedTemporaryRoot
-  ?? join(tmpdir(), `workout-executor-e2e-${process.pid}-${randomUUID()}`);
-const servedDist = join(temporaryRoot, 'dist');
-process.env.WORKOUT_E2E_TEMP_ROOT = temporaryRoot;
-process.env.WORKOUT_E2E_DIST_DIR = servedDist;
+const inheritedRunToken = process.env.TEST_WORKER_INDEX === undefined
+  ? undefined
+  : process.env.WORKOUT_E2E_RUN_TOKEN;
+const runToken = inheritedRunToken ?? randomUUID();
+process.env.WORKOUT_E2E_RUN_TOKEN = runToken;
 
 export default defineConfig({
   testDir: './e2e',
-  globalTeardown: './e2e/global-teardown.js',
   fullyParallel: false,
   workers: 1,
   timeout: 60_000,
@@ -44,14 +35,16 @@ export default defineConfig({
     video: 'off'
   },
   webServer: {
-    command: 'node e2e/production-server.js',
+    command: process.platform === 'win32'
+      ? 'node e2e/production-server.js'
+      : 'exec node e2e/production-server.js',
     env: {
       ...process.env,
-      WORKOUT_E2E_TEMP_ROOT: temporaryRoot,
-      WORKOUT_E2E_DIST_DIR: servedDist
+      WORKOUT_E2E_RUN_TOKEN: runToken
     },
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
-    timeout: 120_000
+    timeout: 120_000,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 }
   }
 });

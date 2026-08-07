@@ -1,17 +1,17 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, rmdir, stat, symlink, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, rmdir, stat, symlink, unlink, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test } from '@playwright/test';
 import { preview } from 'vite';
+import { runBodyWithCleanup, runCleanupSteps } from './fixture-cleanup.js';
 import {
   createOwnedTemporaryRoot,
   prepareProductionCopy,
   readOwnedRun,
   removeOwnedTemporaryRoot,
   runProductionBuild,
-  runProductionServer,
-  shutdownPreviewAndCleanup
+  runProductionServer
 } from './production-server.js';
 
 const digest = async (path: string): Promise<string> =>
@@ -50,11 +50,76 @@ const ignoreMissing = async (operation: () => Promise<void>): Promise<void> => {
   }
 };
 
+type OwnedTemporaryRoot = Awaited<ReturnType<typeof createOwnedTemporaryRoot>>;
+
+const pathExists = async (path: string): Promise<boolean> => {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+};
+
+const assertOwnedRecord = (record: Record<string, unknown>, owner: OwnedTemporaryRoot): void => {
+  if (
+    record.root !== owner.root
+    || record.runToken !== owner.runToken
+    || record.ownerToken !== owner.ownerToken
+  ) throw new Error('UNSAFE_TEST_FIXTURE_OWNER');
+};
+
+const removeOwnedRootFallback = async (owner: OwnedTemporaryRoot): Promise<void> => {
+  if (!await pathExists(owner.root)) return;
+  const [rootEntry, actualRoot, realTmp] = await Promise.all([
+    lstat(owner.root),
+    realpath(owner.root),
+    realpath(tmpdir())
+  ]);
+  if (
+    !rootEntry.isDirectory()
+    || rootEntry.isSymbolicLink()
+    || actualRoot !== owner.root
+    || dirname(actualRoot) !== realTmp
+    || !basename(actualRoot).startsWith('workout-executor-e2e-')
+  ) throw new Error('UNSAFE_TEST_FIXTURE_ROOT');
+  const markerEntry = await lstat(owner.markerPath);
+  if (!markerEntry.isFile() || markerEntry.isSymbolicLink()) throw new Error('UNSAFE_TEST_FIXTURE_MARKER');
+  assertOwnedRecord(JSON.parse(await readFile(owner.markerPath, 'utf8')), owner);
+  await rm(actualRoot, { recursive: true, force: false });
+};
+
+const unlinkOwnedLocator = async (owner: OwnedTemporaryRoot): Promise<void> => {
+  if (!await pathExists(owner.locatorPath)) return;
+  const [entry, actualLocator, realTmp] = await Promise.all([
+    lstat(owner.locatorPath),
+    realpath(owner.locatorPath),
+    realpath(tmpdir())
+  ]);
+  if (
+    !entry.isFile()
+    || entry.isSymbolicLink()
+    || actualLocator !== owner.locatorPath
+    || dirname(actualLocator) !== realTmp
+  ) throw new Error('UNSAFE_TEST_FIXTURE_LOCATOR');
+  assertOwnedRecord(JSON.parse(await readFile(owner.locatorPath, 'utf8')), owner);
+  await unlink(owner.locatorPath);
+};
+
+const cleanupOwnedFixture = async (owner: OwnedTemporaryRoot): Promise<void> => runCleanupSteps([
+  async () => {
+    if (await pathExists(owner.root) && await pathExists(owner.locatorPath)) {
+      await removeOwnedTemporaryRoot(owner);
+    }
+  },
+  () => removeOwnedRootFallback(owner),
+  () => unlinkOwnedLocator(owner)
+]);
+
 test('copies and removes only paths carrying this run ownership marker', async () => {
   const owner = await createOwnedTemporaryRoot(randomUUID());
-  let cleanupPromise: Promise<void> | undefined;
-  const cleanupOwner = () => cleanupPromise ??= removeOwnedTemporaryRoot(owner);
-  try {
+  await runBodyWithCleanup(async () => {
     await mkdir(owner.buildDist);
     await writeFile(join(owner.buildDist, 'sw.js'), 'production-worker');
     await writeFile(join(owner.buildDist, 'index.html'), '<main>production</main>');
@@ -70,11 +135,9 @@ test('copies and removes only paths carrying this run ownership marker', async (
     expect(await digest(join(owner.servedDist, 'sw.js'))).toBe(buildHash);
     expect((await readOwnedRun(owner.runToken)).root).toBe(owner.root);
 
-    await cleanupOwner();
-    await expect(stat(owner.root)).rejects.toMatchObject({ code: 'ENOENT' });
-  } finally {
-    await cleanupOwner();
-  }
+  }, () => cleanupOwnedFixture(owner));
+  await expect(stat(owner.root)).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(stat(owner.locatorPath)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('rejects symlink and external paths without deleting an external sentinel', async () => {
@@ -104,7 +167,7 @@ test('rejects symlink and external paths without deleting an external sentinel',
     ownerRemoved = true;
   };
 
-  try {
+  await runBodyWithCleanup(async () => {
     const realTmp = await realpath(tmpdir());
     external = await mkdtemp(join(realTmp, 'workout-executor-external-sentinel-'));
     parkingParent = await mkdtemp(join(realTmp, 'workout-executor-e2e-parking-'));
@@ -137,44 +200,48 @@ test('rejects symlink and external paths without deleting an external sentinel',
     await removeOwnedTemporaryRoot(owner);
     ownerRemoved = true;
     expect(await readFile(collisionSentinel, 'utf8')).toBe('keep');
-  } finally {
-    try {
-      await cleanupOwner();
-    } finally {
-      const ownedFixtureCleanups: Promise<void>[] = [];
-      if (parkingParent) ownedFixtureCleanups.push(rm(parkingParent, { recursive: true, force: true }));
-      if (external) ownedFixtureCleanups.push(rm(external, { recursive: true, force: true }));
-      await Promise.all(ownedFixtureCleanups);
-      if (collisionCreated) {
-        await ignoreMissing(() => unlink(collisionSentinel));
-        await ignoreMissing(() => rmdir(collisionRoot));
-      }
-    }
-  }
+  }, () => runCleanupSteps([
+    cleanupOwner,
+    async () => { if (parkingParent) await rm(parkingParent, { recursive: true, force: true }); },
+    async () => { if (external) await rm(external, { recursive: true, force: true }); },
+    async () => {
+      if (!collisionCreated) return;
+      await runCleanupSteps([
+        () => ignoreMissing(() => unlink(collisionSentinel)),
+        () => ignoreMissing(() => rmdir(collisionRoot))
+      ]);
+    },
+    async () => {
+      if (!ownerRootIsSymlink) return;
+      const entry = await lstat(owner.root);
+      if (!entry.isSymbolicLink()) throw new Error('UNSAFE_TEST_FIXTURE_SYMLINK');
+      await unlink(owner.root);
+      ownerRootIsSymlink = false;
+    },
+    () => cleanupOwnedFixture(owner)
+  ]));
 });
 
 test('builds the production PWA directly into owned temporary storage', async () => {
   const owner = await createOwnedTemporaryRoot(randomUUID());
   const workspaceDist = join(process.cwd(), 'dist');
-  try {
+  await runBodyWithCleanup(async () => {
     const before = await optionalTreeDigest(workspaceDist);
     await runProductionBuild(owner, process.cwd());
     expect((await stat(join(owner.buildDist, 'sw.js'))).isFile()).toBe(true);
     expect((await stat(join(owner.buildDist, 'manifest.webmanifest'))).isFile()).toBe(true);
     expect(await optionalTreeDigest(workspaceDist)).toBe(before);
-  } finally {
-    await removeOwnedTemporaryRoot(owner);
-  }
+  }, () => cleanupOwnedFixture(owner));
+  await expect(stat(owner.root)).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(stat(owner.locatorPath)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('closes a real preview server before removing its owned files', async () => {
   const owner = await createOwnedTemporaryRoot(randomUUID());
   let server: Awaited<ReturnType<typeof preview>> | undefined;
-  let cleanupPromise: Promise<void> | undefined;
-  const cleanup = () => cleanupPromise ??= server
-    ? shutdownPreviewAndCleanup(server, owner)
-    : removeOwnedTemporaryRoot(owner);
-  try {
+  let previewClosed = false;
+  let url: string | undefined;
+  await runBodyWithCleanup(async () => {
     await mkdir(owner.servedDist);
     await writeFile(join(owner.servedDist, 'index.html'), '<main>lifecycle</main>');
     server = await preview({
@@ -185,16 +252,20 @@ test('closes a real preview server before removing its owned files', async () =>
     });
     const address = server.httpServer.address();
     if (!address || typeof address === 'string') throw new Error('PREVIEW_ADDRESS_UNAVAILABLE');
-    const url = `http://127.0.0.1:${address.port}`;
+    url = `http://127.0.0.1:${address.port}`;
     expect(await (await fetch(url)).text()).toContain('lifecycle');
-
-    await cleanup();
-
-    await expect(fetch(url)).rejects.toThrow();
-    await expect(stat(owner.root)).rejects.toMatchObject({ code: 'ENOENT' });
-  } finally {
-    await cleanup();
-  }
+  }, () => runCleanupSteps([
+    async () => {
+      if (!server || previewClosed) return;
+      await server.close();
+      previewClosed = true;
+    },
+    () => cleanupOwnedFixture(owner)
+  ]));
+  if (!url) throw new Error('PREVIEW_URL_UNAVAILABLE');
+  await expect(fetch(url)).rejects.toThrow();
+  await expect(stat(owner.root)).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(stat(owner.locatorPath)).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('cleans the owned root when the production build cannot start', async () => {

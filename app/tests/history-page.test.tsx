@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HistoryPage } from '../src/features/history/HistoryPage';
+import { SettingsSheet } from '../src/features/history/SettingsSheet';
 import { composeWorkout } from '../src/domain/composeWorkout';
 import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
@@ -104,6 +105,208 @@ describe('HistoryPage', () => {
     expect(await screen.findByText('新增 1')).toBeInTheDocument();
     expect(screen.getByText('更新 0')).toBeInTheDocument();
     expect(screen.getByText('跳过 0')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '确认导入' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '生成导入前备份' })).toBeInTheDocument();
+  });
+
+  it('exports a downloadable backup and persists its visible timestamp', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+    const downloaded: BackupEnvelope[] = [];
+
+    render(
+      <HistoryPage
+        repository={repository}
+        now={() => new Date('2026-08-07T12:00:00.000Z')}
+        downloadBackup={async (envelope) => { downloaded.push(envelope); }}
+      />
+    );
+    await screen.findByRole('heading', { name: '训练历史' });
+    await user.click(screen.getByRole('button', { name: '设置' }));
+    await user.click(screen.getByRole('button', { name: '导出备份' }));
+
+    expect(await screen.findByText('备份已下载。')).toBeInTheDocument();
+    expect(downloaded).toHaveLength(1);
+    expect(downloaded[0].settings.lastBackupAt).toBe('2026-08-07T12:00:00.000Z');
+    expect((await repository.getSettings()).lastBackupAt).toBe('2026-08-07T12:00:00.000Z');
+  });
+
+  it('requires a resolved pre-import download and a second user confirmation before writing', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+    const settings = await repository.getSettings();
+    const incoming: BackupEnvelope = {
+      format: 'workout-executor-backup',
+      schemaVersion: 1,
+      exportedAt: '2026-08-07T08:00:00.000Z',
+      planVersion: workoutPlanV5.version,
+      drafts: [],
+      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-06T08:00:00.000Z')],
+      settings
+    };
+
+    render(
+      <HistoryPage
+        repository={repository}
+        now={() => new Date('2026-08-07T12:00:00.000Z')}
+        downloadBackup={async () => undefined}
+      />
+    );
+    await screen.findByRole('heading', { name: '训练历史' });
+    await user.click(screen.getByRole('button', { name: '设置' }));
+    await user.upload(
+      screen.getByLabelText('选择备份文件'),
+      new File([JSON.stringify(incoming)], 'incoming.json', { type: 'application/json' })
+    );
+    await user.click(await screen.findByRole('button', { name: '生成导入前备份' }));
+
+    expect(await screen.findByRole('button', { name: '我已保存备份，继续导入' })).toBeInTheDocument();
+    expect(await repository.getRecords()).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: '我已保存备份，继续导入' }));
+    expect(await screen.findByText('导入完成。')).toBeInTheDocument();
+    expect(await repository.getRecords()).toHaveLength(1);
+  });
+
+  it('keeps local data untouched when the pre-import downloader rejects', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+    const settings = await repository.getSettings();
+    let replaceCalls = 0;
+    const guardedRepository = {
+      ...repository,
+      replaceAll: async (...args: Parameters<typeof repository.replaceAll>) => {
+        replaceCalls += 1;
+        return repository.replaceAll(...args);
+      }
+    };
+    const incoming: BackupEnvelope = {
+      format: 'workout-executor-backup',
+      schemaVersion: 1,
+      exportedAt: '2026-08-07T08:00:00.000Z',
+      planVersion: workoutPlanV5.version,
+      drafts: [],
+      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-06T08:00:00.000Z')],
+      settings
+    };
+
+    render(
+      <HistoryPage
+        repository={guardedRepository}
+        now={() => new Date('2026-08-07T12:00:00.000Z')}
+        downloadBackup={async () => { throw new Error('DOWNLOAD_BLOCKED'); }}
+      />
+    );
+    await screen.findByRole('heading', { name: '训练历史' });
+    await user.click(screen.getByRole('button', { name: '设置' }));
+    await user.upload(
+      screen.getByLabelText('选择备份文件'),
+      new File([JSON.stringify(incoming)], 'incoming.json', { type: 'application/json' })
+    );
+    await user.click(await screen.findByRole('button', { name: '生成导入前备份' }));
+
+    expect(await screen.findByText('导入前备份下载失败，尚未写入任何数据。')).toBeInTheDocument();
+    expect(replaceCalls).toBe(0);
+    expect(await repository.getRecords()).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: '我已保存备份，继续导入' })).not.toBeInTheDocument();
+  });
+
+  it('opens as a true modal, traps focus, closes with Escape, and restores the opener', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+
+    render(<HistoryPage repository={repository} now={() => new Date('2026-08-07T12:00:00.000Z')} />);
+    await screen.findByRole('heading', { name: '训练历史' });
+    const opener = screen.getByRole('button', { name: '设置' });
+    await user.click(opener);
+
+    const close = screen.getByRole('button', { name: '关闭' });
+    expect(close).toHaveFocus();
+    expect(screen.getByTestId('history-surface')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId('history-surface')).toHaveAttribute('inert');
+
+    const fileInput = screen.getByLabelText('选择备份文件');
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(fileInput).toHaveFocus();
+    fireEvent.keyDown(fileInput, { key: 'Tab' });
+    expect(close).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '设置与备份' })).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('cannot close during a pending download and ignores completion after unmount', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+    const settings = await repository.getSettings();
+    const incoming: BackupEnvelope = {
+      format: 'workout-executor-backup',
+      schemaVersion: 1,
+      exportedAt: '2026-08-07T08:00:00.000Z',
+      planVersion: workoutPlanV5.version,
+      drafts: [],
+      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-06T08:00:00.000Z')],
+      settings
+    };
+    let resolveDownload!: () => void;
+    const pendingDownload = new Promise<void>((resolve) => { resolveDownload = resolve; });
+    let changed = 0;
+
+    const view = render(
+      <SettingsSheet
+        repository={repository}
+        settings={settings}
+        now={() => new Date('2026-08-07T12:00:00.000Z')}
+        onClose={() => undefined}
+        onChanged={() => { changed += 1; }}
+        downloadBackup={() => pendingDownload}
+      />
+    );
+    await user.upload(
+      screen.getByLabelText('选择备份文件'),
+      new File([JSON.stringify(incoming)], 'incoming.json', { type: 'application/json' })
+    );
+    await user.click(await screen.findByRole('button', { name: '生成导入前备份' }));
+    expect(screen.getByRole('button', { name: '关闭' })).toBeDisabled();
+
+    view.unmount();
+    await act(async () => { resolveDownload(); });
+
+    expect(changed).toBe(0);
+    expect(await repository.getRecords()).toHaveLength(0);
+  });
+
+  it('ignores a stale history load after the repository changes', async () => {
+    const pendingBase = await repositoryForTest();
+    const currentRepository = await repositoryForTest();
+    const settings = await pendingBase.getSettings();
+    let resolveRecords!: (records: WorkoutRecord[]) => void;
+    let resolveSettings!: (value: typeof settings) => void;
+    const pendingRepository = {
+      ...pendingBase,
+      getRecords: () => new Promise<WorkoutRecord[]>((resolve) => { resolveRecords = resolve; }),
+      getSettings: () => new Promise<typeof settings>((resolve) => { resolveSettings = resolve; })
+    };
+    await currentRepository.replaceAll({
+      format: 'workout-executor-backup',
+      schemaVersion: 1,
+      exportedAt: '2026-08-07T08:00:00.000Z',
+      planVersion: workoutPlanV5.version,
+      drafts: [],
+      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-06T08:00:00.000Z')],
+      settings
+    });
+
+    const view = render(<HistoryPage repository={pendingRepository} />);
+    view.rerender(<HistoryPage repository={currentRepository} />);
+    expect(await screen.findByText('腿 + 核心')).toBeInTheDocument();
+
+    await act(async () => {
+      resolveRecords([record('783a63b9-a592-439e-8ecf-6eea3f123001', workoutPlanV5.mainSequence[1], '2026-08-07T08:00:00.000Z')]);
+      resolveSettings(settings);
+    });
+
+    expect(screen.getByText('腿 + 核心')).toBeInTheDocument();
+    expect(screen.queryByText('胸 + 肩 + 三头')).not.toBeInTheDocument();
   });
 });

@@ -1,24 +1,33 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { workoutPlanV5 } from '../../domain/workoutPlanV5';
 import type { WorkoutStep } from '../../domain/types';
 
 interface ExerciseDetailPageProps {
   exerciseId?: string;
+  templateId?: string;
+  stepId?: string;
 }
 
-const allSteps: WorkoutStep[] = [
-  ...workoutPlanV5.warmup,
-  ...workoutPlanV5.mainSequence.flatMap((template) => template.steps),
-  ...workoutPlanV5.auxiliary.flatMap((template) => template.steps)
-];
+const templateSteps = (templateId: string | undefined): WorkoutStep[] => {
+  if (templateId === 'common-warmup') return workoutPlanV5.warmup;
+  const template = [...workoutPlanV5.mainSequence, ...workoutPlanV5.auxiliary]
+    .find((item) => item.id === templateId);
+  return template?.steps ?? [];
+};
 
-export function ExerciseDetailPage({ exerciseId }: ExerciseDetailPageProps) {
+export function ExerciseDetailPage({ exerciseId, templateId, stepId }: ExerciseDetailPageProps) {
   const params = useParams();
+  const [searchParams] = useSearchParams();
   const id = exerciseId ?? params.exerciseId;
+  const contextTemplateId = templateId ?? searchParams.get('templateId') ?? undefined;
+  const contextStepId = stepId ?? searchParams.get('stepId') ?? undefined;
   const exercise = workoutPlanV5.exercises.find((item) => item.id === id);
-  const step = allSteps.find((item) => item.exerciseId === id);
+  const step = templateSteps(contextTemplateId).find((item) => item.id === contextStepId);
+  const sourceExercise = workoutPlanV5.exercises.find((item) => item.id === step?.exerciseId);
+  const isDirectStep = sourceExercise?.id === exercise?.id;
+  const isNamedAlternative = sourceExercise?.alternativeExerciseId === exercise?.id;
 
-  if (!exercise || !step) {
+  if (!exercise || !step || (!isDirectStep && !isNamedAlternative)) {
     return (
       <main className="full-screen-page">
         <h1>找不到这个动作</h1>
@@ -38,6 +47,7 @@ export function ExerciseDetailPage({ exerciseId }: ExerciseDetailPageProps) {
         <p className="eyebrow">动作详情</p>
         <h1>{exercise.name}</h1>
         <p className="prescription">{step.prescription.sets} 组 × {step.prescription.target}</p>
+        {isNamedAlternative && sourceExercise && <p className="context-note">沿用{sourceExercise.name}的本组处方</p>}
       </header>
       <img src={exercise.imagePath} alt={`${exercise.name}动作示意图`} />
       <section className="surface-card">
@@ -52,10 +62,12 @@ export function ExerciseDetailPage({ exerciseId }: ExerciseDetailPageProps) {
           {exercise.commonMistakes.map((mistake) => <li key={mistake}>{mistake}</li>)}
         </ul>
       </details>
-      {alternative && (
+      {alternative && contextTemplateId && contextStepId && (
         <section className="surface-card alternative-card">
           <p className="eyebrow">可替代动作</p>
-          <Link to={`/plan/exercises/${alternative.id}`}>{alternative.name}</Link>
+          <Link to={`/plan/exercises/${alternative.id}?templateId=${encodeURIComponent(contextTemplateId)}&stepId=${encodeURIComponent(contextStepId)}`}>
+            {alternative.name}
+          </Link>
         </section>
       )}
     </main>

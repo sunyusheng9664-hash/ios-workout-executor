@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import type { UserSettings, WorkoutRecord, WorkoutRepository } from '../../domain/types';
-import { SettingsSheet } from './SettingsSheet';
+import { SettingsSheet, type BackupDownloader } from './SettingsSheet';
 
 interface HistoryPageProps {
   repository: WorkoutRepository;
   now?: () => Date;
+  downloadBackup?: BackupDownloader;
 }
 
 const startOfLocalWeek = (date: Date): Date => {
@@ -14,23 +15,33 @@ const startOfLocalWeek = (date: Date): Date => {
   return start;
 };
 
-export function HistoryPage({ repository, now = () => new Date() }: HistoryPageProps) {
+export function HistoryPage({ repository, now = () => new Date(), downloadBackup }: HistoryPageProps) {
   const [records, setRecords] = useState<WorkoutRecord[] | null>(null);
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(() => new URLSearchParams(window.location.search).get('settings') === '1');
   const [error, setError] = useState(false);
+  const mounted = useRef(true);
+  const loadSequence = useRef(0);
 
   const load = useCallback(() => {
-    setError(false);
+    const sequence = ++loadSequence.current;
+    if (mounted.current) setError(false);
     return Promise.all([repository.getRecords(), repository.getSettings()])
       .then(([nextRecords, nextSettings]) => {
+        if (!mounted.current || sequence !== loadSequence.current) return;
         setRecords([...nextRecords].sort((left, right) => Date.parse(right.completedAt) - Date.parse(left.completedAt)));
         setSettings(nextSettings);
       })
-      .catch(() => setError(true));
+      .catch(() => {
+        if (mounted.current && sequence === loadSequence.current) setError(true);
+      });
   }, [repository]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    mounted.current = true;
+    void load();
+    return () => { mounted.current = false; };
+  }, [load]);
 
   if (records === null || settings === null) {
     return (
@@ -55,7 +66,13 @@ export function HistoryPage({ repository, now = () => new Date() }: HistoryPageP
   }).length;
 
   return (
-    <div className="page-stack history-page">
+    <Fragment>
+    <div
+      className="page-stack history-page"
+      data-testid="history-surface"
+      aria-hidden={settingsOpen ? true : undefined}
+      inert={settingsOpen ? true : undefined}
+    >
       <header className="page-title title-with-action">
         <div>
           <p className="eyebrow">只统计主训练</p>
@@ -94,15 +111,17 @@ export function HistoryPage({ repository, now = () => new Date() }: HistoryPageP
         )}
       </section>
 
+    </div>
       {settingsOpen && (
         <SettingsSheet
           repository={repository}
           settings={settings}
           now={now}
+          downloadBackup={downloadBackup}
           onClose={() => setSettingsOpen(false)}
           onChanged={() => void load()}
         />
       )}
-    </div>
+    </Fragment>
   );
 }

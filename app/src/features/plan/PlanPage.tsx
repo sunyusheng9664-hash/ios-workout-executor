@@ -4,7 +4,7 @@ import type { WorkoutStep, WorkoutTemplate } from '../../domain/types';
 
 const exerciseById = new Map(workoutPlanV5.exercises.map((exercise) => [exercise.id, exercise]));
 
-function StepList({ steps }: { steps: WorkoutStep[] }) {
+function StepList({ steps, templateId }: { steps: WorkoutStep[]; templateId: string }) {
   return (
     <ol className="exercise-list">
       {steps.map((step, index) => {
@@ -14,7 +14,9 @@ function StepList({ steps }: { steps: WorkoutStep[] }) {
           <li key={step.id}>
             <span className="step-number">{index + 1}</span>
             <div>
-              <Link to={`/plan/exercises/${exercise.id}`}>{exercise.name}</Link>
+              <Link to={`/plan/exercises/${exercise.id}?templateId=${encodeURIComponent(templateId)}&stepId=${encodeURIComponent(step.id)}`}>
+                {exercise.name}
+              </Link>
               <span>{step.prescription.sets} 组 × {step.prescription.target}</span>
             </div>
           </li>
@@ -29,7 +31,7 @@ function TemplateSection({ template }: { template: WorkoutTemplate }) {
     <section className="surface-card plan-section">
       <p className="eyebrow">{template.category === 'main' ? '主训练' : template.category === 'recovery' ? '恢复' : '有氧'}</p>
       <h2>{template.title}</h2>
-      <StepList steps={template.steps} />
+      <StepList steps={template.steps} templateId={template.id} />
     </section>
   );
 }
@@ -46,7 +48,7 @@ export function PlanPage() {
       <section className="surface-card plan-section">
         <p className="eyebrow">每次主训练之前</p>
         <h2>通用热身</h2>
-        <StepList steps={workoutPlanV5.warmup} />
+        <StepList steps={workoutPlanV5.warmup} templateId="common-warmup" />
       </section>
 
       {workoutPlanV5.mainSequence.map((template) => <TemplateSection key={template.id} template={template} />)}

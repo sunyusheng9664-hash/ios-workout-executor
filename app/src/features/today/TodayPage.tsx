@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { composeWorkout } from '../../domain/composeWorkout';
 import { resolveNextWorkout } from '../../domain/resolveNextWorkout';
 import { workoutPlanV5 } from '../../domain/workoutPlanV5';
@@ -59,9 +59,8 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
     return record.status === 'completed' && record.snapshot.category === 'main' && completed >= weekStart && completed < weekEnd;
   }).length ?? 0;
 
-  const begin = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const begin = async () => {
     if (!resolution || !preview || starting) return;
-    event.preventDefault();
     setStarting(true);
     setError(null);
     try {
@@ -123,9 +122,9 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
       </section>
 
       {error && <p className="inline-error" role="alert">{error}</p>}
-      <Link className="primary-button primary-action" to="/workout" onClick={begin} aria-disabled={starting}>
+      <button className="primary-button primary-action" type="button" onClick={() => void begin()} disabled={starting}>
         {starting ? '正在准备…' : resolution.mode === 'resume' ? '继续训练' : '开始本次训练'}
-      </Link>
+      </button>
       <p className="weekly-count">本周主训练 <strong>{weeklyMainCount}/4</strong></p>
     </div>
   );

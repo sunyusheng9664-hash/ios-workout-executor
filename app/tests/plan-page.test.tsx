@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PlanPage } from '../src/features/plan/PlanPage';
 import { ExerciseDetailPage } from '../src/features/plan/ExerciseDetailPage';
 
@@ -28,7 +29,11 @@ describe('ExerciseDetailPage', () => {
   it('shows the approved image, prescription, cues, and collapsed mistakes', () => {
     render(
       <MemoryRouter>
-        <ExerciseDetailPage exerciseId="bodyweight-squat" />
+        <ExerciseDetailPage
+          exerciseId="bodyweight-squat"
+          templateId="legs-core"
+          stepId="legs-core-bodyweight-squat"
+        />
       </MemoryRouter>
     );
 
@@ -38,13 +43,52 @@ describe('ExerciseDetailPage', () => {
     expect(screen.getByRole('group', { name: '常见错误' })).not.toHaveAttribute('open');
   });
 
-  it('names the alternative for cable reverse fly', () => {
+  it('uses the exact step context when one exercise has different prescriptions', () => {
     render(
-      <MemoryRouter>
-        <ExerciseDetailPage exerciseId="cable-reverse-fly" />
+      <MemoryRouter initialEntries={['/plan/exercises/machine-chest-press?templateId=full-body&stepId=full-body-machine-chest-press']}>
+        <Routes>
+          <Route path="/plan/exercises/:exerciseId" element={<ExerciseDetailPage />} />
+        </Routes>
       </MemoryRouter>
     );
 
-    expect(screen.getByText('哑铃俯身反向飞鸟')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '器械推胸' })).toBeInTheDocument();
+    expect(screen.getByText('3 组 × 12 次')).toBeInTheDocument();
+    expect(screen.queryByText('3 组 × 8–12 次')).not.toBeInTheDocument();
+  });
+
+  it('carries template and step context in every exercise link', () => {
+    render(
+      <MemoryRouter>
+        <PlanPage />
+      </MemoryRouter>
+    );
+
+    const links = screen.getAllByRole('link', { name: '器械推胸' });
+    expect(links[0]).toHaveAttribute(
+      'href',
+      '/plan/exercises/machine-chest-press?templateId=push&stepId=push-machine-chest-press'
+    );
+    expect(links[1]).toHaveAttribute(
+      'href',
+      '/plan/exercises/machine-chest-press?templateId=full-body&stepId=full-body-machine-chest-press'
+    );
+  });
+
+  it('opens the named alternative with the source step prescription', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/plan/exercises/cable-reverse-fly?templateId=pull-posture&stepId=pull-posture-cable-reverse-fly']}>
+        <Routes>
+          <Route path="/plan/exercises/:exerciseId" element={<ExerciseDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('link', { name: '哑铃俯身反向飞鸟' }));
+
+    expect(await screen.findByRole('heading', { name: '哑铃俯身反向飞鸟' })).toBeInTheDocument();
+    expect(screen.getByText('3 组 × 12–15 次')).toBeInTheDocument();
+    expect(screen.getByText('沿用绳索反向飞鸟的本组处方')).toBeInTheDocument();
   });
 });

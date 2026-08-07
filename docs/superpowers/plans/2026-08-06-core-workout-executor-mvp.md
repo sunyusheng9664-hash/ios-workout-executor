@@ -1,5 +1,7 @@
 # Core Workout Executor MVP Implementation Plan
 
+> **Status: Paused.** On 2026-08-07 the user chose an installable PWA for the personal first release. Do not execute this native SwiftUI plan unless the native migration criteria in `docs/superpowers/specs/2026-08-07-pwa-workout-executor-design.md` are later met and the user explicitly reactivates it.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a native iOS app that opens directly to the next required workout, guides the user through the standardized version-five plan, saves interrupted sessions locally, completes the whole workout with one confirmation, and advances the main-workout sequence.

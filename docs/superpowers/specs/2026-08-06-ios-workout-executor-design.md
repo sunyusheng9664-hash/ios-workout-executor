@@ -2,13 +2,15 @@
 title: iOS 训练执行器｜产品设计方案
 created: 2026-08-06
 updated: 2026-08-06
-status: 已确认，待实施
+status: 已暂停，由 PWA 第一阶段方案替代
 document_type: 产品设计规格
 platform: iOS
 source_of_truth: 一周训练计划.md
 ---
 
 # iOS 训练执行器｜产品设计方案
+
+> 2026-08-07 路线调整：用户确认第一阶段改用可安装的 PWA，以降低个人使用的开发和维护成本。本文件保留为长期原生迁移参考；当前执行规格见 [PWA 个人训练执行器｜产品设计方案](2026-08-07-pwa-workout-executor-design.md)。
 
 ## 1. 一句话结论
 

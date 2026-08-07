@@ -47,7 +47,8 @@ const nullableUtcIsoDate = (value: unknown): string | null => {
 
 const nullableString = (value: unknown): string | null => {
   if (value === null) return null;
-  return requiredString(value);
+  if (typeof value !== 'string') return invalidBackup();
+  return value;
 };
 
 const requiredStringArray = (value: unknown): string[] => {

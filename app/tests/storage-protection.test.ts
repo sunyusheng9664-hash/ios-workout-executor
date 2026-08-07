@@ -3,6 +3,7 @@ import { requestPersistentStorage } from '../src/data/storageProtection';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 
 const databaseNames: string[] = [];
+const originalStorageDescriptor = Object.getOwnPropertyDescriptor(navigator, 'storage');
 
 const deleteDatabase = (name: string): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -13,6 +14,8 @@ const deleteDatabase = (name: string): Promise<void> =>
 
 afterEach(async () => {
   await Promise.all(databaseNames.splice(0).map(deleteDatabase));
+  if (originalStorageDescriptor) Object.defineProperty(navigator, 'storage', originalStorageDescriptor);
+  else delete (navigator as Navigator & { storage?: StorageManager }).storage;
 });
 
 const repositoryForTest = async () => {
@@ -43,10 +46,36 @@ describe('requestPersistentStorage', () => {
     expect(await repository.getSettings()).toMatchObject({ storagePersisted: false });
   });
 
-  it('returns null when the browser storage persistence API is unavailable', async () => {
+  it('returns null after a false persisted response when persist is unavailable', async () => {
     const repository = await repositoryForTest();
+    const persisted = vi.fn().mockResolvedValue(false);
 
-    await expect(requestPersistentStorage(repository, undefined)).resolves.toBeNull();
+    await expect(requestPersistentStorage(repository, { persisted })).resolves.toBeNull();
+    expect(persisted).toHaveBeenCalledTimes(1);
+    expect(await repository.getSettings()).toMatchObject({ storagePersisted: null });
+  });
+
+  it('reads persisted state even when persist is unavailable', async () => {
+    const repository = await repositoryForTest();
+    const persisted = vi.fn().mockResolvedValue(true);
+    Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted } });
+
+    await expect(requestPersistentStorage(repository)).resolves.toBe(true);
+
+    expect(persisted).toHaveBeenCalledTimes(1);
+    expect(await repository.getSettings()).toMatchObject({ storagePersisted: true });
+  });
+
+  it('returns null when reading the browser storage capability throws', async () => {
+    const repository = await repositoryForTest();
+    Object.defineProperty(navigator, 'storage', {
+      configurable: true,
+      get: () => {
+        throw new Error('CAPABILITY_READ_FAILED');
+      }
+    });
+
+    await expect(requestPersistentStorage(repository)).resolves.toBeNull();
     expect(await repository.getSettings()).toMatchObject({ storagePersisted: null });
   });
 });

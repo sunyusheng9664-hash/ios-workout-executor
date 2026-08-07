@@ -113,6 +113,30 @@ describe('backupService', () => {
     );
   });
 
+  it('round-trips empty optional performance and note strings', () => {
+    const id = 'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60';
+    const backup = envelope({
+      records: [
+        {
+          ...record(id, '2026-08-07T01:00:00.000Z'),
+          performances: [
+            {
+              exerciseId: 'bodyweight-squat',
+              orderIndex: 0,
+              load: null,
+              loadUnit: '',
+              actualTarget: '',
+              deviationNote: ''
+            }
+          ],
+          note: ''
+        }
+      ]
+    });
+
+    expect(parseBackup(JSON.stringify(backup))).toEqual(backup);
+  });
+
   it('counts incoming additions, updates, and identical records without counting settings', () => {
     const sameId = 'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60';
     const updateId = '783a63b9-a592-439e-8ecf-6eea3f123001';

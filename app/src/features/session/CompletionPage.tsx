@@ -21,6 +21,12 @@ const feedbackFor = (category: WorkoutDraft['snapshot']['category'], mainCount: 
   return '已记录 1 次有氧训练';
 };
 
+const fallbackFeedbackFor = (category: WorkoutDraft['snapshot']['category']): string => {
+  if (category === 'main') return '本次主训练已记录';
+  if (category === 'recovery') return '本次恢复训练已记录';
+  return '本次有氧训练已记录';
+};
+
 export function CompletionPage({ repository, now = () => new Date() }: CompletionPageProps) {
   const navigate = useNavigate();
   const [draft, setDraft] = useState<WorkoutDraft | null>(null);
@@ -83,18 +89,28 @@ export function CompletionPage({ repository, now = () => new Date() }: Completio
       });
     }
 
+    let completedCategory = draft.snapshot.category;
     try {
-      await repository.completeDraft(draft.id, performances, note.trim() || null, now().toISOString());
-      const records = await repository.getRecords();
-      const mainCount = records.filter(
-        (record) => record.status === 'completed' && record.snapshot.category === 'main'
-      ).length;
-      setFeedback(feedbackFor(draft.snapshot.category, mainCount));
+      const committedRecord = await repository.completeDraft(draft.id, performances, note.trim() || null, now().toISOString());
+      completedCategory = committedRecord.snapshot.category;
     } catch {
       setError('完成记录保存失败，请重试。');
       setSaving(false);
       savingRef.current = false;
+      return;
     }
+
+    let nextFeedback = fallbackFeedbackFor(completedCategory);
+    try {
+      const records = await repository.getRecords();
+      const mainCount = records.filter(
+        (record) => record.status === 'completed' && record.snapshot.category === 'main'
+      ).length;
+      nextFeedback = feedbackFor(completedCategory, mainCount);
+    } catch {
+      // The completion transaction already committed. The returned record proves the fallback feedback.
+    }
+    setFeedback(nextFeedback);
   };
 
   if (loading) return <main className="full-screen-page page-status" aria-live="polite">正在准备完成记录…</main>;

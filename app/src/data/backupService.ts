@@ -109,12 +109,15 @@ const parsePerformance = (value: unknown): ExercisePerformance => {
 const parseDraft = (value: unknown): WorkoutDraft => {
   const source = asObject(value);
   if (!Number.isInteger(source.currentStepIndex) || (source.currentStepIndex as number) < 0) return invalidBackup();
+  const snapshot = parseSnapshot(source.snapshot);
+  const currentStepIndex = source.currentStepIndex as number;
+  if (snapshot.steps.length === 0 || currentStepIndex >= snapshot.steps.length) return invalidBackup();
 
   return {
     id: requiredUuid(source.id),
-    snapshot: parseSnapshot(source.snapshot),
+    snapshot,
     startedAt: utcIsoDate(source.startedAt),
-    currentStepIndex: source.currentStepIndex as number,
+    currentStepIndex,
     updatedAt: utcIsoDate(source.updatedAt)
   };
 };

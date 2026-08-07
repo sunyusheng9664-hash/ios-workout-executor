@@ -36,6 +36,19 @@ const snapshot = (): WorkoutSnapshot => ({
   steps: []
 });
 
+const validDraftSnapshot = (): WorkoutSnapshot => ({
+  ...snapshot(),
+  steps: [{
+    stepId: 'legs-core-bodyweight-squat',
+    exerciseId: 'bodyweight-squat',
+    exerciseName: '徒手深蹲',
+    imagePath: '/exercises/bodyweight-squat.webp',
+    prescription: { sets: 4, target: '10–12 次' },
+    cues: ['双脚约与肩同宽'],
+    commonMistakes: ['膝盖内扣']
+  }]
+});
+
 const record = (id: string, updatedAt: string, title = '腿 + 核心'): WorkoutRecord => ({
   id,
   snapshot: { ...snapshot(), title },
@@ -49,7 +62,7 @@ const record = (id: string, updatedAt: string, title = '腿 + 核心'): WorkoutR
 
 const draft = (id: string, updatedAt: string, title = '腿 + 核心'): WorkoutDraft => ({
   id,
-  snapshot: { ...snapshot(), title },
+  snapshot: { ...validDraftSnapshot(), title },
   startedAt: '2026-08-07T00:00:00.000Z',
   currentStepIndex: 0,
   updatedAt
@@ -74,9 +87,9 @@ const envelope = (overrides: Partial<BackupEnvelope> = {}): BackupEnvelope => ({
 describe('backupService', () => {
   it('creates a complete portable envelope and local filename', async () => {
     const repository = await repositoryForTest();
-    const activeDraft = await repository.startDraft(snapshot(), '2026-08-07T00:00:00.000Z');
+    const activeDraft = await repository.startDraft(validDraftSnapshot(), '2026-08-07T00:00:00.000Z');
     await repository.completeDraft(activeDraft.id, [], null, '2026-08-07T01:00:00.000Z');
-    const newDraft = await repository.startDraft(snapshot(), '2026-08-07T02:00:00.000Z');
+    const newDraft = await repository.startDraft(validDraftSnapshot(), '2026-08-07T02:00:00.000Z');
 
     const backup = await createBackup(repository, '2026-08-07T03:00:00.000Z');
 
@@ -111,6 +124,25 @@ describe('backupService', () => {
     expect(() => parseBackup(JSON.stringify(envelope({ exportedAt: '2026-08-07T10:00:00+08:00' })))).toThrow(
       'INVALID_BACKUP'
     );
+  });
+
+  it('rejects empty and out-of-range active drafts before import can change real data', async () => {
+    const repository = await repositoryForTest();
+    const existing = await repository.startDraft(validDraftSnapshot(), '2026-08-07T00:00:00.000Z');
+    const before = await createBackup(repository, '2026-08-07T01:00:00.000Z');
+    const candidate = draft(existing.id, '2026-08-07T02:00:00.000Z');
+
+    expect(() => parseBackup(JSON.stringify(envelope({
+      drafts: [{ ...candidate, snapshot: { ...candidate.snapshot, steps: [] } }]
+    })))).toThrow('INVALID_BACKUP');
+    expect(() => parseBackup(JSON.stringify(envelope({
+      drafts: [{ ...candidate, currentStepIndex: candidate.snapshot.steps.length }]
+    })))).toThrow('INVALID_BACKUP');
+
+    expect(await createBackup(repository, '2026-08-07T03:00:00.000Z')).toEqual({
+      ...before,
+      exportedAt: '2026-08-07T03:00:00.000Z'
+    });
   });
 
   it('round-trips empty optional performance and note strings', () => {

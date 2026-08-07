@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { composeWorkout } from '../../domain/composeWorkout';
 import { resolveNextWorkout } from '../../domain/resolveNextWorkout';
@@ -26,6 +26,7 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
   const [starting, setStarting] = useState(false);
   const [confirmingUndo, setConfirmingUndo] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  const undoingRef = useRef(false);
 
   const load = useCallback(() => {
     let active = true;
@@ -81,7 +82,8 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
   };
 
   const undoLatest = async () => {
-    if (!canUndoLatest || undoing) return;
+    if (!canUndoLatest || undoingRef.current) return;
+    undoingRef.current = true;
     setUndoing(true);
     setError(null);
     try {
@@ -91,6 +93,7 @@ export function TodayPage({ repository, now = () => new Date() }: TodayPageProps
     } catch {
       setError('无法撤销这次完成记录，请重试。');
     } finally {
+      undoingRef.current = false;
       setUndoing(false);
     }
   };

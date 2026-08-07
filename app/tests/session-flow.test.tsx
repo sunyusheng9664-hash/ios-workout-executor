@@ -43,6 +43,16 @@ const compactMainSnapshot = (stepCount = 2): WorkoutSnapshot => {
   return { ...snapshot, steps: snapshot.steps.slice(3, 3 + stepCount) };
 };
 
+const deferred = <T,>() => {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((nextResolve, nextReject) => {
+    resolve = nextResolve;
+    reject = nextReject;
+  });
+  return { promise, resolve, reject };
+};
+
 const openCompletion = async (repository: WorkoutRepository, snapshot = compactMainSnapshot(1)) => {
   await repository.startDraft(snapshot, NOW.toISOString());
   renderApp(repository, '/workout');
@@ -113,6 +123,112 @@ describe('guided workout session', () => {
     view.unmount();
 
     await expect.poll(async () => (await repository.getActiveDraft())?.currentStepIndex).toBe(1);
+  });
+
+  it('persists the current index before exit returns to Today', async () => {
+    const repository = await repositoryForTest();
+    const snapshot = compactMainSnapshot(2);
+    const draft = await repository.startDraft(snapshot, '2026-08-07T07:00:00.000Z');
+    await repository.updateDraftIndex(draft.id, 1, '2026-08-07T07:05:00.000Z');
+    const writeGate = deferred<void>();
+    const delayedRepository: WorkoutRepository = {
+      ...repository,
+      updateDraftIndex: async (...args) => {
+        await writeGate.promise;
+        await repository.updateDraftIndex(...args);
+      }
+    };
+    const user = userEvent.setup();
+    renderApp(delayedRepository, '/workout');
+    await screen.findByRole('heading', { name: '坐姿腿屈伸' });
+
+    await user.click(screen.getByRole('button', { name: '退出训练' }));
+    expect(screen.queryByRole('navigation', { name: '主要导航' })).not.toBeInTheDocument();
+
+    writeGate.resolve();
+    expect(await screen.findByRole('navigation', { name: '主要导航' })).toBeInTheDocument();
+    await expect(repository.getActiveDraft()).resolves.toMatchObject({
+      currentStepIndex: 1,
+      updatedAt: NOW.toISOString()
+    });
+  });
+
+  it('keeps the session open with recovery guidance when exit persistence fails', async () => {
+    const repository = await repositoryForTest();
+    await repository.startDraft(compactMainSnapshot(2), NOW.toISOString());
+    const failingRepository: WorkoutRepository = {
+      ...repository,
+      updateDraftIndex: async () => { throw new Error('WRITE_FAILED'); }
+    };
+    const user = userEvent.setup();
+    renderApp(failingRepository, '/workout');
+    await screen.findByRole('heading', { name: '徒手深蹲' });
+
+    await user.click(screen.getByRole('button', { name: '退出训练' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('训练进度保存失败，请重试。');
+    expect(screen.getByRole('heading', { name: '徒手深蹲' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '主要导航' })).not.toBeInTheDocument();
+    await expect(repository.getActiveDraft()).resolves.not.toBeNull();
+  });
+
+  it('serializes rapid next and exit without skipping or dropping the next index', async () => {
+    const repository = await repositoryForTest();
+    await repository.startDraft(compactMainSnapshot(2), NOW.toISOString());
+    const writeGate = deferred<void>();
+    const delayedRepository: WorkoutRepository = {
+      ...repository,
+      updateDraftIndex: async (...args) => {
+        await writeGate.promise;
+        await repository.updateDraftIndex(...args);
+      }
+    };
+    renderApp(delayedRepository, '/workout');
+    await screen.findByRole('heading', { name: '徒手深蹲' });
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: '下一项' }));
+      fireEvent.click(screen.getByRole('button', { name: '退出训练' }));
+    });
+    writeGate.resolve();
+
+    expect(await screen.findByRole('heading', { name: '坐姿腿屈伸' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '主要导航' })).not.toBeInTheDocument();
+    await expect(repository.getActiveDraft()).resolves.toMatchObject({ currentStepIndex: 1 });
+  });
+
+  it('clamps and durably repairs a non-empty draft with an out-of-range index', async () => {
+    const repository = await repositoryForTest();
+    const draft = await repository.startDraft(compactMainSnapshot(2), '2026-08-07T07:00:00.000Z');
+    await repository.updateDraftIndex(draft.id, 99, '2026-08-07T07:05:00.000Z');
+
+    renderApp(repository, '/workout');
+
+    expect(await screen.findByRole('heading', { name: '坐姿腿屈伸' })).toBeInTheDocument();
+    expect(screen.getByText('动作 2 / 2')).toBeInTheDocument();
+    await expect.poll(async () => (await repository.getActiveDraft())?.currentStepIndex).toBe(1);
+  });
+
+  it('clears an empty invalid draft only after confirmation while preserving records and settings', async () => {
+    const repository = await repositoryForTest();
+    const settings = await repository.getSettings();
+    await repository.saveSettings({ ...settings, installHelpDismissed: true });
+    const completed = await repository.startDraft(compactMainSnapshot(1), '2026-08-06T07:00:00.000Z');
+    await repository.completeDraft(completed.id, [], null, '2026-08-06T08:00:00.000Z');
+    await repository.startDraft({ ...mainSnapshot(), steps: [] }, NOW.toISOString());
+    const user = userEvent.setup();
+    renderApp(repository, '/workout');
+
+    expect(await screen.findByRole('heading', { name: '训练草稿需要处理' })).toBeInTheDocument();
+    expect(screen.getByText('这个训练草稿没有可用动作。清除草稿不会删除训练记录或设置。')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '清除异常草稿' }));
+    expect(screen.getByText('确认清除这个异常草稿？')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '确认清除' }));
+
+    expect(await screen.findByRole('heading', { name: '胸 + 肩 + 三头' })).toBeInTheDocument();
+    await expect(repository.getActiveDraft()).resolves.toBeNull();
+    expect(await repository.getRecords()).toEqual([expect.objectContaining({ id: completed.id, status: 'completed' })]);
+    await expect(repository.getSettings()).resolves.toMatchObject({ installHelpDismissed: true });
   });
 
   it('opens completion only after the final action', async () => {
@@ -198,6 +314,33 @@ describe('guided workout session', () => {
     expect(await repository.getRecords()).toHaveLength(1);
   });
 
+  it('keeps a committed completion final when the post-commit count read fails', async () => {
+    const repository = await repositoryForTest();
+    let committed = false;
+    const postCommitReadFailure: WorkoutRepository = {
+      ...repository,
+      completeDraft: async (...args) => {
+        const record = await repository.completeDraft(...args);
+        committed = true;
+        return record;
+      },
+      getRecords: async () => {
+        if (committed) throw new Error('POST_COMMIT_READ_FAILED');
+        return repository.getRecords();
+      }
+    };
+    const user = await openCompletion(postCommitReadFailure);
+
+    await user.click(screen.getByRole('button', { name: '确认完成' }));
+
+    expect(await screen.findByRole('heading', { name: '训练完成' })).toBeInTheDocument();
+    expect(screen.getAllByText('本次主训练已记录')).toHaveLength(1);
+    expect(screen.queryByText('完成记录保存失败，请重试。')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '确认完成' })).not.toBeInTheDocument();
+    await expect(repository.getActiveDraft()).resolves.toBeNull();
+    expect(await repository.getRecords()).toHaveLength(1);
+  });
+
   it('shows only a real previous explicit performance for the current exercise', async () => {
     const repository = await repositoryForTest();
     const previous = await repository.startDraft(compactMainSnapshot(1), '2026-08-06T07:00:00.000Z');
@@ -268,5 +411,34 @@ describe('completion sequence and same-day undo', () => {
     expect(await screen.findByRole('heading', { name: '腿 + 核心' })).toBeInTheDocument();
     expect((await repository.getRecords())[0].status).toBe('undone');
     expect(screen.queryByRole('button', { name: '撤销刚才完成' })).not.toBeInTheDocument();
+  });
+
+  it('rapid repeated undo activation changes only the newest of two same-day completions', async () => {
+    const repository = await repositoryForTest();
+    const first = await repository.startDraft(
+      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      '2026-08-07T05:00:00.000Z'
+    );
+    await repository.completeDraft(first.id, [], null, '2026-08-07T06:00:00.000Z');
+    const second = await repository.startDraft(
+      composeWorkout(workoutPlanV5.mainSequence[1], workoutPlanV5),
+      '2026-08-07T06:30:00.000Z'
+    );
+    await repository.completeDraft(second.id, [], null, '2026-08-07T07:00:00.000Z');
+    const user = userEvent.setup();
+    renderApp(repository);
+    await screen.findByRole('heading', { name: '背 + 二头 + 体态改善' });
+    await user.click(screen.getByRole('button', { name: '撤销刚才完成' }));
+    const confirm = screen.getByRole('button', { name: '确认撤销' });
+
+    act(() => {
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+    });
+
+    expect(await screen.findByRole('heading', { name: '胸 + 肩 + 三头' })).toBeInTheDocument();
+    const records = await repository.getRecords();
+    expect(records.find((record) => record.id === second.id)?.status).toBe('undone');
+    expect(records.find((record) => record.id === first.id)?.status).toBe('completed');
   });
 });

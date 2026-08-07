@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { createBackup } from '../../data/backupService';
 import { SessionMachine } from '../../domain/sessionMachine';
 import type { ExercisePerformance, WorkoutDraft, WorkoutRecord, WorkoutRepository } from '../../domain/types';
 
@@ -41,25 +42,47 @@ export function WorkoutSessionPage({ repository, now = () => new Date() }: Worko
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const savingRef = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
     let active = true;
-    Promise.all([repository.getActiveDraft(), repository.getRecords()])
-      .then(([activeDraft, workoutRecords]) => {
+    void (async () => {
+      try {
+        const [activeDraft, workoutRecords] = await Promise.all([
+          repository.getActiveDraft(),
+          repository.getRecords()
+        ]);
         if (!active) return;
+        const boundedIndex = activeDraft
+          ? new SessionMachine(activeDraft.currentStepIndex, activeDraft.snapshot.steps.length).currentIndex
+          : 0;
         setDraft(activeDraft);
         setRecords(workoutRecords);
-        setCurrentIndex(activeDraft?.currentStepIndex ?? 0);
-        setLoading(false);
-      })
-      .catch(() => {
+        setCurrentIndex(boundedIndex);
+
+        if (activeDraft && activeDraft.snapshot.steps.length > 0 && boundedIndex !== activeDraft.currentStepIndex) {
+          savingRef.current = true;
+          setSaving(true);
+          try {
+            await repository.updateDraftIndex(activeDraft.id, boundedIndex, now().toISOString());
+          } catch {
+            if (active) setError('训练进度修正失败，请重试。');
+          } finally {
+            savingRef.current = false;
+            if (active) setSaving(false);
+          }
+        }
+        if (active) setLoading(false);
+      } catch {
         if (!active) return;
         setError('训练数据读取失败。');
         setLoading(false);
-      });
+      }
+    })();
     return () => {
       active = false;
       mountedRef.current = false;
@@ -92,7 +115,8 @@ export function WorkoutSessionPage({ repository, now = () => new Date() }: Worko
     () => new SessionMachine(currentIndex, draft?.snapshot.steps.length ?? 0),
     [currentIndex, draft?.snapshot.steps.length]
   );
-  const step = draft?.snapshot.steps[currentIndex] ?? null;
+  const safeIndex = machine.currentIndex;
+  const step = draft?.snapshot.steps[safeIndex] ?? null;
   const previousPerformance = step ? findPreviousPerformance(records, step.exerciseId) : null;
 
   const movePrevious = async () => {
@@ -113,10 +137,47 @@ export function WorkoutSessionPage({ repository, now = () => new Date() }: Worko
 
   const exit = async () => {
     if (!draft || savingRef.current) return;
-    if (await persistIndex(currentIndex)) navigate('/');
+    if (await persistIndex(safeIndex)) navigate('/');
+  };
+
+  const clearInvalidDraft = async () => {
+    if (!draft || clearing) return;
+    setClearing(true);
+    setError(null);
+    try {
+      const backup = await createBackup(repository, now().toISOString());
+      await repository.replaceAll({ ...backup, drafts: [] });
+      navigate('/');
+    } catch {
+      setError('异常草稿清理失败，其他数据未被主动清除，请重试。');
+      setClearing(false);
+    }
   };
 
   if (loading) return <main className="full-screen-page page-status" aria-live="polite">正在读取训练进度…</main>;
+
+  if (draft && draft.snapshot.steps.length === 0) {
+    return (
+      <main className="full-screen-page page-status">
+        <h1>训练草稿需要处理</h1>
+        <p>这个训练草稿没有可用动作。清除草稿不会删除训练记录或设置。</p>
+        {error && <p role="alert">{error}</p>}
+        {!confirmingClear ? (
+          <button className="secondary-button" type="button" onClick={() => setConfirmingClear(true)}>清除异常草稿</button>
+        ) : (
+          <div className="undo-confirmation">
+            <p>确认清除这个异常草稿？</p>
+            <div>
+              <button className="text-button" type="button" onClick={() => setConfirmingClear(false)} disabled={clearing}>取消</button>
+              <button className="secondary-button" type="button" onClick={() => void clearInvalidDraft()} disabled={clearing}>
+                {clearing ? '正在清除…' : '确认清除'}
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+    );
+  }
 
   if (!draft || !step) {
     return (
@@ -128,19 +189,19 @@ export function WorkoutSessionPage({ repository, now = () => new Date() }: Worko
     );
   }
 
-  const isFinal = currentIndex === draft.snapshot.steps.length - 1;
+  const isFinal = safeIndex === draft.snapshot.steps.length - 1;
 
   return (
     <main className="workout-session-page">
       <header className="session-topbar">
         <div>
           <h2 className="eyebrow">{draft.snapshot.title}</h2>
-          <p className="session-progress-copy">动作 {currentIndex + 1} / {draft.snapshot.steps.length}</p>
+          <p className="session-progress-copy">动作 {safeIndex + 1} / {draft.snapshot.steps.length}</p>
         </div>
         <button className="text-button" type="button" onClick={() => void exit()} disabled={saving}>退出训练</button>
       </header>
 
-      <progress className="session-progress" aria-label="训练进度" value={currentIndex + 1} max={draft.snapshot.steps.length} />
+      <progress className="session-progress" aria-label="训练进度" value={safeIndex + 1} max={draft.snapshot.steps.length} />
 
       <article className="session-focus">
         <img src={step.imagePath} alt={`${step.exerciseName}动作示意图`} />
@@ -173,7 +234,7 @@ export function WorkoutSessionPage({ repository, now = () => new Date() }: Worko
       <p className="safety-copy">{SAFETY_COPY}</p>
 
       <nav className="session-actions" aria-label="训练动作导航">
-        <button className="secondary-button" type="button" onClick={() => void movePrevious()} disabled={saving || currentIndex === 0}>上一项</button>
+        <button className="secondary-button" type="button" onClick={() => void movePrevious()} disabled={saving || safeIndex === 0}>上一项</button>
         <button className="primary-button" type="button" onClick={() => void moveNext()} disabled={saving}>
           {saving ? '正在保存…' : isFinal ? '填写完成记录' : '下一项'}
         </button>

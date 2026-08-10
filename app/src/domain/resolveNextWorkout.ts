@@ -26,7 +26,10 @@ export function resolveNextWorkout(
 
   const latestCompletedMain = records
     .filter((record) => record.status === 'completed' && record.snapshot.category === 'main')
-    .sort((left, right) => Date.parse(right.completedAt) - Date.parse(left.completedAt))[0];
+    .sort((left, right) =>
+      Date.parse(right.completedAt) - Date.parse(left.completedAt) ||
+      Date.parse(right.updatedAt) - Date.parse(left.updatedAt)
+    )[0];
 
   if (!latestCompletedMain) {
     return { mode: 'start', template: plan.mainSequence[0], draft: null };

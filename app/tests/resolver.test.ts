@@ -30,7 +30,8 @@ const record = (
   updatedAt: completedAt,
   status,
   performances: [],
-  note: null
+  note: null,
+  entryMethod: 'live'
 });
 
 const draftAt = (currentStepIndex: number): WorkoutDraft => ({
@@ -86,6 +87,25 @@ describe('resolveNextWorkout', () => {
 
     expect(resolveNextWorkout(workoutPlanV6, [record('plan-4', 'main', at)], null).template.id)
       .toBe('plan-1');
+  });
+
+  it('uses the later update when completed main workouts have the same completion time', () => {
+    const completedAt = '2026-08-09T10:00:00.000Z';
+    const sameTimeRecords = [
+      { ...record('plan-3', 'main', completedAt), updatedAt: '2026-08-09T10:01:00.000Z' },
+      { ...record('plan-4', 'main', completedAt), updatedAt: '2026-08-09T10:02:00.000Z' }
+    ];
+
+    expect(resolveNextWorkout(workoutPlanV6, sameTimeRecords, null).template.id).toBe('plan-1');
+  });
+
+  it('does not let an older backfill override a later live main workout', () => {
+    const records = [
+      { ...record('plan-3', 'main', '2026-08-09T10:00:00.000Z'), entryMethod: 'live' as const },
+      { ...record('plan-4', 'main', '2026-08-08T10:00:00.000Z'), entryMethod: 'backfill' as const }
+    ];
+
+    expect(resolveNextWorkout(workoutPlanV6, records, null).template.id).toBe('plan-2');
   });
 
   it('reconstructs a display template from a persisted v5 draft snapshot', () => {

@@ -127,6 +127,8 @@ const parseRecord = (value: unknown): WorkoutRecord => {
   const source = asObject(value);
   if (source.status !== 'completed' && source.status !== 'undone') return invalidBackup();
   if (!Array.isArray(source.performances)) return invalidBackup();
+  const entryMethod = source.entryMethod === undefined ? 'live' : source.entryMethod;
+  if (entryMethod !== 'live' && entryMethod !== 'backfill') return invalidBackup();
 
   return {
     id: requiredUuid(source.id),
@@ -136,7 +138,8 @@ const parseRecord = (value: unknown): WorkoutRecord => {
     updatedAt: utcIsoDate(source.updatedAt),
     status: source.status,
     performances: source.performances.map(parsePerformance),
-    note: nullableString(source.note)
+    note: nullableString(source.note),
+    entryMethod
   };
 };
 

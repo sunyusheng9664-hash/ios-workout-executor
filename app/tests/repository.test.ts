@@ -82,7 +82,7 @@ describe('WorkoutRepository', () => {
       planVersion: '2026-08-10-v6'
     });
     await expect(repository.getActiveDraft()).resolves.toEqual(draftBefore);
-    await expect(repository.getRecords()).resolves.toEqual([recordBefore]);
+    await expect(repository.getRecords()).resolves.toEqual([{ ...recordBefore, entryMethod: 'live' }]);
   });
 
   it('rejects starting a second draft while an active draft exists', async () => {
@@ -158,6 +158,97 @@ describe('WorkoutRepository', () => {
     await expect(repository.getRecords()).resolves.toMatchObject([
       { performances: [blankPerformance()] }
     ]);
+  });
+
+  it('marks a normally completed draft as a live record', async () => {
+    const repository = await repositoryForTest();
+    const draft = await repository.startDraft(legsSnapshot(), '2026-08-07T08:00:00.000Z');
+
+    await expect(repository.completeDraft(draft.id, [], null, '2026-08-07T09:00:00.000Z')).resolves.toMatchObject({
+      entryMethod: 'live'
+    });
+  });
+
+  it('creates a completed backfill with its supplied time, note, and no performances', async () => {
+    const repository = await repositoryForTest();
+
+    await expect(
+      repository.createBackfill(legsSnapshot(), '2026-08-08T12:00:00.000Z', '2026-08-10T08:00:00.000Z', '旅行补记')
+    ).resolves.toMatchObject({
+      snapshot: legsSnapshot(),
+      startedAt: '2026-08-08T12:00:00.000Z',
+      completedAt: '2026-08-08T12:00:00.000Z',
+      updatedAt: '2026-08-10T08:00:00.000Z',
+      status: 'completed',
+      entryMethod: 'backfill',
+      performances: [],
+      note: '旅行补记'
+    });
+  });
+
+  it('rejects a backfill while an active draft exists', async () => {
+    const repository = await repositoryForTest();
+    await repository.startDraft(legsSnapshot(), '2026-08-10T07:00:00.000Z');
+
+    await expect(
+      repository.createBackfill(pullSnapshot(), '2026-08-08T12:00:00.000Z', '2026-08-10T08:00:00.000Z', null)
+    ).rejects.toThrow('ACTIVE_DRAFT_EXISTS');
+  });
+
+  it('rejects a future backfill completion time', async () => {
+    const repository = await repositoryForTest();
+
+    await expect(
+      repository.createBackfill(legsSnapshot(), '2026-08-10T08:00:00.001Z', '2026-08-10T08:00:00.000Z', null)
+    ).rejects.toThrow('BACKFILL_IN_FUTURE');
+  });
+
+  it('rejects backfill timestamps that are not canonical UTC ISO strings', async () => {
+    const repository = await repositoryForTest();
+
+    await expect(
+      repository.createBackfill(legsSnapshot(), '2026-08-08T20:00:00+08:00', '2026-08-10T08:00:00.000Z', null)
+    ).rejects.toThrow('INVALID_BACKFILL_TIME');
+    await expect(
+      repository.createBackfill(legsSnapshot(), '2026-08-08T12:00:00.000Z', '2026-08-10T16:00:00+08:00', null)
+    ).rejects.toThrow('INVALID_BACKFILL_TIME');
+  });
+
+  it('rejects a backfill timestamp with a normalized invalid calendar date', async () => {
+    const repository = await repositoryForTest();
+
+    await expect(
+      repository.createBackfill(legsSnapshot(), '2026-02-30T12:00:00.000Z', '2026-08-10T08:00:00.000Z', null)
+    ).rejects.toThrow('INVALID_BACKFILL_TIME');
+  });
+
+  it('deletes a backfilled record', async () => {
+    const repository = await repositoryForTest();
+    const backfill = await repository.createBackfill(
+      legsSnapshot(),
+      '2026-08-08T12:00:00.000Z',
+      '2026-08-10T08:00:00.000Z',
+      null
+    );
+
+    await repository.deleteBackfill(backfill.id);
+
+    await expect(repository.getRecords()).resolves.toEqual([]);
+  });
+
+  it('refuses to delete a live record as a backfill', async () => {
+    const repository = await repositoryForTest();
+    const draft = await repository.startDraft(legsSnapshot(), '2026-08-07T08:00:00.000Z');
+    const record = await repository.completeDraft(draft.id, [], null, '2026-08-07T09:00:00.000Z');
+
+    await expect(repository.deleteBackfill(record.id)).rejects.toThrow('BACKFILL_DELETE_NOT_ALLOWED');
+    await expect(repository.getRecords()).resolves.toHaveLength(1);
+  });
+
+  it('reports a missing backfill record', async () => {
+    const repository = await repositoryForTest();
+
+    await expect(repository.deleteBackfill('missing-record')).rejects.toThrow('RECORD_NOT_FOUND');
   });
 
   it('keeps the saved workout snapshot when the live plan data changes', async () => {

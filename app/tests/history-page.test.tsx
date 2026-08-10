@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HistoryPage } from '../src/features/history/HistoryPage';
 import { SettingsSheet } from '../src/features/history/SettingsSheet';
@@ -33,10 +33,78 @@ const record = (id: string, template: WorkoutTemplate, completedAt: string, stat
   updatedAt: completedAt,
   status,
   performances: [],
-  note: null
+  note: null,
+  entryMethod: 'live'
 });
 
 describe('HistoryPage', () => {
+  it('creates a backfill from the selected plan and local date time', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+    const createdAt = new Date('2026-08-10T12:00:00.000Z');
+
+    render(<HistoryPage repository={repository} now={() => createdAt} />);
+    await screen.findByRole('heading', { name: '训练历史' });
+    await user.click(screen.getByRole('button', { name: '补记训练' }));
+    await user.selectOptions(screen.getByLabelText('训练计划'), 'plan-2');
+    fireEvent.change(screen.getByLabelText('训练日期'), { target: { value: '2026-08-05' } });
+    fireEvent.change(screen.getByLabelText('训练时间'), { target: { value: '18:30' } });
+    await user.click(screen.getByRole('button', { name: '保存补记' }));
+
+    const history = screen.getByRole('region', { name: '训练记录' });
+    expect(await within(history).findByText('计划 2：胸 + 背 + 肩')).toBeInTheDocument();
+    expect(within(history).getByText('补记')).toBeInTheDocument();
+    await expect(repository.getRecords()).resolves.toEqual([
+      expect.objectContaining({
+        snapshot: expect.objectContaining({ templateId: 'plan-2' }),
+        entryMethod: 'backfill',
+        performances: [],
+        startedAt: new Date(2026, 7, 5, 18, 30).toISOString(),
+        completedAt: new Date(2026, 7, 5, 18, 30).toISOString(),
+        updatedAt: '2026-08-10T12:00:00.000Z'
+      })
+    ]);
+  });
+
+  it('disables backfill while an active draft exists', async () => {
+    const repository = await repositoryForTest();
+    await repository.startDraft(composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6), '2026-08-10T08:00:00.000Z');
+
+    render(<HistoryPage repository={repository} now={() => new Date('2026-08-10T12:00:00.000Z')} />);
+
+    expect(await screen.findByText('请先继续或完成当前训练')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '补记训练' })).toBeDisabled();
+  });
+
+  it('only deletes a backfill after a second confirmation', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+    const liveDraft = await repository.startDraft(composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6), '2026-08-09T08:00:00.000Z');
+    const liveRecord = await repository.completeDraft(liveDraft.id, [], null, '2026-08-09T09:00:00.000Z');
+    const backfill = await repository.createBackfill(
+      composeWorkout(workoutPlanV6.mainSequence[1], workoutPlanV6),
+      '2026-08-08T18:30:00.000Z',
+      '2026-08-10T12:00:00.000Z',
+      null
+    );
+
+    render(<HistoryPage repository={repository} now={() => new Date('2026-08-10T12:00:00.000Z')} />);
+    await screen.findByText('计划 3：腿 + 核心 + 胸肩手臂');
+
+    const liveItem = screen.getByText(liveRecord.snapshot.title).closest('li');
+    expect(liveItem).not.toBeNull();
+    expect(within(liveItem!).queryByRole('button', { name: '删除补记' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '删除补记' }));
+    expect(screen.getByText('确认删除这条补记？')).toBeInTheDocument();
+    await expect(repository.getRecords()).resolves.toHaveLength(2);
+
+    await user.click(screen.getByRole('button', { name: '确认删除' }));
+    await waitFor(() => expect(screen.queryByText('计划 2：胸 + 背 + 肩')).not.toBeInTheDocument());
+    await expect(repository.getRecords()).resolves.toEqual([expect.objectContaining({ id: liveRecord.id })]);
+    expect((await repository.getRecords()).find((entry) => entry.id === backfill.id)).toBeUndefined();
+  });
+
   it('counts only completed main sessions and lists records newest first with undone status', async () => {
     const repository = await repositoryForTest();
     await repository.replaceAll({

@@ -11,6 +11,17 @@ import type {
 
 const ACTIVE_DRAFT_KEY = 'active';
 
+const normalizeRecord = (record: WorkoutRecord): WorkoutRecord => ({
+  ...record,
+  entryMethod: record.entryMethod ?? 'live'
+});
+
+const isValidIsoTime = (value: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString() === value;
+};
+
 const sameLocalCalendarDate = (left: string, right: string): boolean => {
   const leftDate = new Date(left);
   const rightDate = new Date(right);
@@ -29,7 +40,7 @@ const newestRecords = async (database: IDBPDatabase<WorkoutDatabaseSchema>): Pro
   let cursor = await index.openCursor(null, 'prev');
 
   while (cursor) {
-    records.push(cursor.value);
+    records.push(normalizeRecord(cursor.value));
     cursor = await cursor.continue();
   }
 
@@ -121,12 +132,63 @@ export async function createWorkoutRepository(dbName?: string): Promise<WorkoutR
         updatedAt: now,
         status: 'completed',
         performances,
-        note
+        note,
+        entryMethod: 'live'
       };
       await records.put(record);
       await draftStore.delete(ACTIVE_DRAFT_KEY);
       await transaction.done;
       return record;
+    },
+
+    async createBackfill(snapshot, completedAt, now, note) {
+      const transaction = database.transaction(['drafts', 'records'], 'readwrite');
+      const draftStore = transaction.objectStore('drafts');
+      const records = transaction.objectStore('records');
+      const activeDraft = await draftStore.get(ACTIVE_DRAFT_KEY);
+      if (activeDraft) {
+        await transaction.done;
+        throw new Error('ACTIVE_DRAFT_EXISTS');
+      }
+      if (!isValidIsoTime(completedAt) || !isValidIsoTime(now)) {
+        await transaction.done;
+        throw new Error('INVALID_BACKFILL_TIME');
+      }
+      if (Date.parse(completedAt) > Date.parse(now)) {
+        await transaction.done;
+        throw new Error('BACKFILL_IN_FUTURE');
+      }
+
+      const record: WorkoutRecord = {
+        id: crypto.randomUUID(),
+        snapshot,
+        startedAt: completedAt,
+        completedAt,
+        updatedAt: now,
+        status: 'completed',
+        performances: [],
+        note,
+        entryMethod: 'backfill'
+      };
+      await records.put(record);
+      await transaction.done;
+      return record;
+    },
+
+    async deleteBackfill(id) {
+      const transaction = database.transaction('records', 'readwrite');
+      const record = await transaction.store.get(id);
+      if (!record) {
+        await transaction.done;
+        throw new Error('RECORD_NOT_FOUND');
+      }
+      if (normalizeRecord(record).entryMethod !== 'backfill') {
+        await transaction.done;
+        throw new Error('BACKFILL_DELETE_NOT_ALLOWED');
+      }
+
+      await transaction.store.delete(id);
+      await transaction.done;
     },
 
     async undoLatestCompletion(now) {
@@ -137,7 +199,7 @@ export async function createWorkoutRepository(dbName?: string): Promise<WorkoutR
 
       while (cursor) {
         if (cursor.value.status === 'completed') {
-          latestCompletion = cursor.value;
+          latestCompletion = normalizeRecord(cursor.value);
           break;
         }
         cursor = await cursor.continue();
@@ -166,7 +228,7 @@ export async function createWorkoutRepository(dbName?: string): Promise<WorkoutR
         await drafts.clear();
         await records.clear();
         if (envelope.drafts[0]) await drafts.put(envelope.drafts[0], ACTIVE_DRAFT_KEY);
-        for (const record of envelope.records) await records.put(record);
+        for (const record of envelope.records) await records.put(normalizeRecord(record));
         await transaction.objectStore('settings').put(envelope.settings);
         await transaction.done;
       } catch (error) {

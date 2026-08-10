@@ -1,5 +1,6 @@
 export type WorkoutCategory = 'main' | 'recovery' | 'cardio';
 export type RecordStatus = 'completed' | 'undone';
+export type RecordEntryMethod = 'live' | 'backfill';
 
 export interface Prescription {
   sets: number | '3–4';
@@ -80,6 +81,7 @@ export interface WorkoutRecord {
   status: RecordStatus;
   performances: ExercisePerformance[];
   note: string | null;
+  entryMethod: RecordEntryMethod;
 }
 
 export interface UserSettings {
@@ -121,6 +123,8 @@ export interface WorkoutRepository {
   startDraft(snapshot: WorkoutSnapshot, now: string): Promise<WorkoutDraft>;
   updateDraftIndex(id: string, index: number, now: string): Promise<void>;
   completeDraft(id: string, performances: ExercisePerformance[], note: string | null, now: string): Promise<WorkoutRecord>;
+  createBackfill(snapshot: WorkoutSnapshot, completedAt: string, now: string, note: string | null): Promise<WorkoutRecord>;
+  deleteBackfill(id: string): Promise<void>;
   undoLatestCompletion(now: string): Promise<void>;
   replaceAll(envelope: BackupEnvelope): Promise<void>;
 }

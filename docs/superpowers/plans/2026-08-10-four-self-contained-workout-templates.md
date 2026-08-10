@@ -41,7 +41,8 @@
 
 **Files:**
 - Create: `app/src/domain/workoutPlanV6.ts`
-- Modify: `app/src/domain/types.ts`, `app/src/domain/composeWorkout.ts`, `app/src/domain/resolveNextWorkout.ts`, `app/src/data/db.ts`
+- Delete: `app/src/domain/workoutPlanV5.ts`
+- Modify: `app/src/domain/types.ts`, `app/src/domain/composeWorkout.ts`, `app/src/domain/resolveNextWorkout.ts`, `app/src/data/db.ts`, `app/src/data/backupService.ts`, `app/src/features/today/TodayPage.tsx`, `app/src/features/plan/PlanPage.tsx`, `app/src/features/plan/ExerciseDetailPage.tsx`, `app/src/styles/global.css`
 - Modify: `app/tests/plan.test.ts`, `app/tests/resolver.test.ts`, `app/tests/repository.test.ts`, `app/tests/history-page.test.tsx`, `app/tests/app-shell.test.tsx`, `app/tests/pwa-behavior.test.tsx`, `app/tests/backup.test.ts`, `app/tests/session-flow.test.tsx`, `app/tests/today-page.test.tsx`, `app/tests/plan-page.test.tsx`, `app/tests/assets.test.ts`, `app/e2e/core-workout.spec.ts`
 
 **Interfaces:**
@@ -111,12 +112,13 @@
 
 - [ ] **Step 4: Implement the versioned plan and migration boundaries.**
 
-  1. Change `WorkoutPlan.version` and `AppMeta.planVersion` from v5 string literals to `string`; remove `WorkoutPlan.warmup`.
+  1. Change `WorkoutPlan.version` and `AppMeta.planVersion` from v5 string literals to `string`; remove `WorkoutPlan.warmup`. Define `Prescription.sets` as `number | '3–4'`, so only the source plan's one variable set count is representable.
   2. Create `workoutPlanV6.ts`, with `imagePath: /exercises/<id>.webp`, one to three cues, and at least one common mistake per definition. Use these exact main-template titles: `计划 3：腿 + 核心 + 胸肩手臂`, `计划 2：胸 + 背 + 肩`, `计划 4：背部强化 + 后链补足`, `计划 1：肩部稳定 + 手臂基础`.
   3. Encode exact prescriptions: plan 3 `1×3–5 分钟`, `3×10–12 次`, `2×8 次`, `3×12–15 次`, `3×10–12 次`, `3×12–15 次`, `3×12–15 次`; plan 2 `1×3–5 分钟`, `2×每侧 12 次`, `2×10–15 次`, `3–4×8–12 次`, `4×10–12 次`, `3×8–10 次`, `3×12–15 次`; plan 4 `3×12–15 次`, `4×10–12 次`, `3×10–12 次`, `4×8–10 次`, `3×12–15 次`, `3×每侧 10 次`, `3×15–20 次`; plan 1 `1×3–5 分钟`, `2×10–15 次`, `3×每侧 12 次`, `3×10–12 次`, `3×10–12 次`, `3×10–12 次`.
-  4. Make `composeWorkout` map `template.steps` only. Keep its frozen-copy behavior.
+  4. Make `composeWorkout` map `template.steps` only. Keep its frozen-copy behavior. Update `parseStepSnapshot` in `backupService.ts` to accept either a positive integer or the exact string `'3–4'` for `prescription.sets`, and reject every other string; add backup round-trip and invalid-string tests.
   5. For a draft, return a display template reconstructed from `draft.snapshot` (`id`, `title`, `category`, empty `steps`) rather than looking up the ID in the current plan. In Today, use `draft.snapshot` as the resume preview and only call `composeWorkout` for a new start.
-  6. Move active-plan imports in the listed domain/repository/test files from `workoutPlanV5` to `workoutPlanV6`. Keep `workoutPlanV5.ts` temporarily because the UI migration task still imports it; tests that simulate a v5 draft or record must use a literal immutable snapshot object rather than importing the retired plan module.
+  6. Move every active-plan import, including the three production pages, from `workoutPlanV5` to `workoutPlanV6`; then delete `workoutPlanV5.ts`. Tests that simulate a v5 draft or record must use a literal immutable snapshot object rather than importing the retired plan module.
+  7. In Today, use `resolution.draft.snapshot` for the `resume` preview and only use `composeWorkout` for a new start. Remove `warmup-row` selection and the `热身开始` badge. In PlanPage, remove the common-warmup card and use the copy `每套计划都包含自己的准备动作和正式训练动作。`. In ExerciseDetailPage, remove the `common-warmup` branch. Delete the unused `.warmup-row` CSS rule.
 
 - [ ] **Step 5: Raise the database metadata migration.**
 
@@ -129,8 +131,9 @@
   Expected: PASS.
 
   ```bash
-  git add app/src/domain/types.ts app/src/domain/composeWorkout.ts app/src/domain/resolveNextWorkout.ts app/src/data/db.ts
-  git add app/src/domain/workoutPlanV6.ts app/tests/plan.test.ts app/tests/resolver.test.ts app/tests/repository.test.ts app/tests/history-page.test.tsx app/tests/app-shell.test.tsx app/tests/pwa-behavior.test.tsx app/tests/backup.test.ts
+  git add -u app/src/domain app/src/features app/src/styles/global.css
+  git add app/src/domain/types.ts app/src/domain/composeWorkout.ts app/src/domain/resolveNextWorkout.ts app/src/data/db.ts app/src/data/backupService.ts
+  git add app/src/domain/workoutPlanV6.ts app/tests/plan.test.ts app/tests/resolver.test.ts app/tests/repository.test.ts app/tests/history-page.test.tsx app/tests/app-shell.test.tsx app/tests/pwa-behavior.test.tsx app/tests/backup.test.ts app/tests/session-flow.test.tsx app/tests/today-page.test.tsx app/tests/plan-page.test.tsx app/tests/assets.test.ts app/e2e/core-workout.spec.ts
   git commit -m "feat: add self-contained workout templates"
   ```
 
@@ -198,6 +201,8 @@
 **Interfaces:**
 - Consumes: `workoutPlanV6`, the resolver's resume template, and `WorkoutDraft.snapshot`.
 - Produces: full-template previews and step-by-step sessions that match one immutable snapshot.
+
+**Dependency note:** Task 1's review-fix round may complete part or all of these source changes because they are required for TypeScript validity after removing the global `warmup` field. Preserve those changes; this task then verifies the exact UI behavior and implements only any remaining requirements.
 
 - [ ] **Step 1: Write failing UI and browser tests for the self-contained first template.**
 

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { HistoryPage } from '../src/features/history/HistoryPage';
 import { SettingsSheet } from '../src/features/history/SettingsSheet';
 import { composeWorkout } from '../src/domain/composeWorkout';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 import type { BackupEnvelope, WorkoutRecord, WorkoutTemplate } from '../src/domain/types';
 
@@ -27,7 +27,7 @@ afterEach(async () => {
 
 const record = (id: string, template: WorkoutTemplate, completedAt: string, status: WorkoutRecord['status'] = 'completed'): WorkoutRecord => ({
   id,
-  snapshot: composeWorkout(template, workoutPlanV5),
+  snapshot: composeWorkout(template, workoutPlanV6),
   startedAt: completedAt,
   completedAt,
   updatedAt: completedAt,
@@ -43,14 +43,14 @@ describe('HistoryPage', () => {
       format: 'workout-executor-backup',
       schemaVersion: 1,
       exportedAt: '2026-08-07T08:00:00.000Z',
-      planVersion: workoutPlanV5.version,
+      planVersion: workoutPlanV6.version,
       drafts: [],
       records: [
-        record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-04T08:00:00.000Z'),
-        record('783a63b9-a592-439e-8ecf-6eea3f123001', workoutPlanV5.mainSequence[1], '2026-08-06T08:00:00.000Z'),
-        record('49bbdd7e-7671-4de7-b54d-2603c2b71836', workoutPlanV5.mainSequence[2], '2026-08-07T08:00:00.000Z', 'undone'),
-        record('4c72813f-bd2b-41c3-91ff-21f06a9b4596', workoutPlanV5.auxiliary[1], '2026-08-05T08:00:00.000Z'),
-        record('78001138-84ec-43fd-9d52-201a2b05b2e8', workoutPlanV5.mainSequence[3], '2026-07-30T08:00:00.000Z')
+        record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV6.mainSequence[0], '2026-08-04T08:00:00.000Z'),
+        record('783a63b9-a592-439e-8ecf-6eea3f123001', workoutPlanV6.mainSequence[1], '2026-08-06T08:00:00.000Z'),
+        record('49bbdd7e-7671-4de7-b54d-2603c2b71836', workoutPlanV6.mainSequence[2], '2026-08-07T08:00:00.000Z', 'undone'),
+        record('4c72813f-bd2b-41c3-91ff-21f06a9b4596', workoutPlanV6.auxiliary[1], '2026-08-05T08:00:00.000Z'),
+        record('78001138-84ec-43fd-9d52-201a2b05b2e8', workoutPlanV6.mainSequence[3], '2026-07-30T08:00:00.000Z')
       ],
       settings: {
         id: 'singleton',
@@ -78,14 +78,14 @@ describe('HistoryPage', () => {
     await repository.saveSettings({ ...settings, storagePersisted: true, lastBackupAt: '2026-08-06T10:30:00.000Z' });
     const incomingRecord = record(
       'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60',
-      workoutPlanV5.mainSequence[0],
+      workoutPlanV6.mainSequence[0],
       '2026-08-06T08:00:00.000Z'
     );
     const incoming: BackupEnvelope = {
       format: 'workout-executor-backup',
       schemaVersion: 1,
       exportedAt: '2026-08-07T08:00:00.000Z',
-      planVersion: workoutPlanV5.version,
+      planVersion: workoutPlanV6.version,
       drafts: [],
       records: [incomingRecord],
       settings: { ...settings, lastBackupAt: null }
@@ -148,9 +148,9 @@ describe('HistoryPage', () => {
       format: 'workout-executor-backup',
       schemaVersion: 1,
       exportedAt: '2026-08-07T08:00:00.000Z',
-      planVersion: workoutPlanV5.version,
+      planVersion: workoutPlanV6.version,
       drafts: [],
-      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-06T08:00:00.000Z')],
+      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV6.mainSequence[0], '2026-08-06T08:00:00.000Z')],
       settings
     };
 
@@ -200,9 +200,9 @@ describe('HistoryPage', () => {
       format: 'workout-executor-backup',
       schemaVersion: 1,
       exportedAt: '2026-08-07T08:00:00.000Z',
-      planVersion: workoutPlanV5.version,
+      planVersion: workoutPlanV6.version,
       drafts: [],
-      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-06T08:00:00.000Z')],
+      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV6.mainSequence[0], '2026-08-06T08:00:00.000Z')],
       settings
     };
 
@@ -296,9 +296,9 @@ describe('HistoryPage', () => {
       format: 'workout-executor-backup',
       schemaVersion: 1,
       exportedAt: '2026-08-07T08:00:00.000Z',
-      planVersion: workoutPlanV5.version,
+      planVersion: workoutPlanV6.version,
       drafts: [],
-      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-06T08:00:00.000Z')],
+      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV6.mainSequence[0], '2026-08-06T08:00:00.000Z')],
       settings
     };
     let resolveDownload!: () => void;
@@ -344,9 +344,9 @@ describe('HistoryPage', () => {
       format: 'workout-executor-backup',
       schemaVersion: 1,
       exportedAt: '2026-08-07T08:00:00.000Z',
-      planVersion: workoutPlanV5.version,
+      planVersion: workoutPlanV6.version,
       drafts: [],
-      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV5.mainSequence[0], '2026-08-06T08:00:00.000Z')],
+      records: [record('d6af0ff3-1a1c-4cc2-9b03-99dcc0995b60', workoutPlanV6.mainSequence[0], '2026-08-06T08:00:00.000Z')],
       settings
     });
 
@@ -355,7 +355,7 @@ describe('HistoryPage', () => {
     expect(await screen.findByText('腿 + 核心')).toBeInTheDocument();
 
     await act(async () => {
-      resolveRecords([record('783a63b9-a592-439e-8ecf-6eea3f123001', workoutPlanV5.mainSequence[1], '2026-08-07T08:00:00.000Z')]);
+      resolveRecords([record('783a63b9-a592-439e-8ecf-6eea3f123001', workoutPlanV6.mainSequence[1], '2026-08-07T08:00:00.000Z')]);
       resolveSettings(settings);
     });
 

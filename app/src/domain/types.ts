@@ -2,7 +2,7 @@ export type WorkoutCategory = 'main' | 'recovery' | 'cardio';
 export type RecordStatus = 'completed' | 'undone';
 
 export interface Prescription {
-  sets: number;
+  sets: number | '3–4';
   target: string;
 }
 
@@ -30,8 +30,7 @@ export interface WorkoutTemplate {
 
 export interface WorkoutPlan {
   id: 'personal-standard-plan';
-  version: '2026-08-06-v5';
-  warmup: WorkoutStep[];
+  version: string;
   exercises: ExerciseDefinition[];
   mainSequence: WorkoutTemplate[];
   auxiliary: WorkoutTemplate[];
@@ -93,7 +92,7 @@ export interface UserSettings {
 export interface AppMeta {
   id: 'singleton';
   schemaVersion: 1;
-  planVersion: '2026-08-06-v5';
+  planVersion: string;
   installedAt: string;
 }
 

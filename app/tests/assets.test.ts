@@ -2,13 +2,13 @@ import { access, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 
 const publicDirectory = join(process.cwd(), 'public');
 
 describe('workout exercise assets', () => {
   it('provides one non-empty WebP for every unique exercise path', async () => {
-    const imagePaths = workoutPlanV5.exercises.map((exercise) => exercise.imagePath);
+    const imagePaths = workoutPlanV6.exercises.map((exercise) => exercise.imagePath);
     const uniquePaths = [...new Set(imagePaths)];
 
     expect(uniquePaths).toHaveLength(23);

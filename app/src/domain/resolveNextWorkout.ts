@@ -6,17 +6,6 @@ export interface NextWorkoutResolution {
   draft: WorkoutDraft | null;
 }
 
-const allTemplates = (plan: WorkoutPlan): WorkoutTemplate[] => [
-  ...plan.mainSequence,
-  ...plan.auxiliary
-];
-
-const templateById = (plan: WorkoutPlan, id: string): WorkoutTemplate => {
-  const template = allTemplates(plan).find((item) => item.id === id);
-  if (!template) throw new Error(`UNKNOWN_WORKOUT_TEMPLATE:${id}`);
-  return template;
-};
-
 export function resolveNextWorkout(
   plan: WorkoutPlan,
   records: WorkoutRecord[],
@@ -25,7 +14,12 @@ export function resolveNextWorkout(
   if (draft) {
     return {
       mode: 'resume',
-      template: templateById(plan, draft.snapshot.templateId),
+      template: {
+        id: draft.snapshot.templateId,
+        title: draft.snapshot.title,
+        category: draft.snapshot.category,
+        steps: []
+      },
       draft
     };
   }

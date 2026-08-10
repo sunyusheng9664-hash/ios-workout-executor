@@ -1,114 +1,124 @@
 import { describe, expect, it } from 'vitest';
 import { composeWorkout } from '../src/domain/composeWorkout';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 
-const projection = (exerciseId: string, sets: number, target: string) =>
+const projection = (exerciseId: string, sets: number | '3–4', target: string) =>
   `${exerciseId}|${sets}|${target}`;
 
-describe('workoutPlanV5', () => {
-  it('encodes the exact version-five plan structure', () => {
-    expect(workoutPlanV5.id).toBe('personal-standard-plan');
-    expect(workoutPlanV5.version).toBe('2026-08-06-v5');
-    expect(workoutPlanV5.warmup.map((step) => step.exerciseId)).toEqual([
-      'foam-roll-target',
-      'band-overhead-pass-through',
-      'inchworm'
+const stepsFor = (templateId: string) => {
+  const template = [...workoutPlanV6.mainSequence, ...workoutPlanV6.auxiliary]
+    .find((item) => item.id === templateId);
+  if (!template) throw new Error(`missing template: ${templateId}`);
+  return template.steps.map((step) =>
+    projection(step.exerciseId, step.prescription.sets, step.prescription.target)
+  );
+};
+
+describe('workoutPlanV6', () => {
+  it('encodes the exact version-six sequence and self-contained plan 3', () => {
+    expect(workoutPlanV6.id).toBe('personal-standard-plan');
+    expect(workoutPlanV6.version).toBe('2026-08-10-v6');
+    expect(workoutPlanV6.mainSequence.map(({ id }) => id)).toEqual([
+      'plan-3',
+      'plan-2',
+      'plan-4',
+      'plan-1'
     ]);
-    expect(workoutPlanV5.mainSequence.map((template) => template.id)).toEqual([
-      'legs-core',
-      'push',
-      'pull-posture',
-      'full-body'
+    expect(workoutPlanV6.mainSequence[0].steps.map(({ exerciseId }) => exerciseId)).toEqual([
+      'foam-roll-legs',
+      'supine-knee-bent-medicine-ball-overhead-lower',
+      'inchworm',
+      'seated-leg-extension',
+      'incline-machine-chest-press',
+      'cable-front-raise',
+      'cable-triceps-pushdown'
     ]);
-    expect(workoutPlanV5.auxiliary.map((template) => template.id)).toEqual([
-      'recovery',
-      'swimming',
-      'easy-run'
+    expect(stepsFor('plan-3')).toEqual([
+      'foam-roll-legs|1|3–5 分钟',
+      'supine-knee-bent-medicine-ball-overhead-lower|3|10–12 次',
+      'inchworm|2|8 次',
+      'seated-leg-extension|3|12–15 次',
+      'incline-machine-chest-press|3|10–12 次',
+      'cable-front-raise|3|12–15 次',
+      'cable-triceps-pushdown|3|12–15 次'
     ]);
   });
 
-  it('uses the prescribed warmup, main, and recovery movements verbatim', () => {
-    const allTemplates = [...workoutPlanV5.mainSequence, ...workoutPlanV5.auxiliary];
-    const stepsFor = (templateId: string) => {
-      const template = allTemplates.find((item) => item.id === templateId);
-      if (!template) throw new Error(`missing template: ${templateId}`);
-      return template.steps.map((step) =>
-        projection(step.exerciseId, step.prescription.sets, step.prescription.target)
-      );
-    };
-
-    expect(workoutPlanV5.warmup.map((step) => projection(step.exerciseId, step.prescription.sets, step.prescription.target))).toEqual([
-      'foam-roll-target|1|3–5 分钟',
+  it('encodes the exact self-contained plan 2', () => {
+    expect(workoutPlanV6.mainSequence[1].steps.map(({ exerciseId }) => exerciseId)).toEqual([
+      'foam-roll-lats',
+      'prone-alternating-superman',
+      'band-overhead-pass-through',
+      'machine-chest-press',
+      'seated-cable-row',
+      'seated-barbell-shoulder-press',
+      'cable-triceps-pushdown'
+    ]);
+    expect(stepsFor('plan-2')).toEqual([
+      'foam-roll-lats|1|3–5 分钟',
+      'prone-alternating-superman|2|每侧 12 次',
       'band-overhead-pass-through|2|10–15 次',
-      'inchworm|2|8–10 次'
-    ]);
-    expect(stepsFor('legs-core')).toEqual([
-      'bodyweight-squat|4|10–12 次',
-      'seated-leg-extension|3|12–15 次',
-      'lunge|3|每侧 10 次',
-      'medicine-ball-overhead-slam|3|10–12 次',
-      'plank|3|30 秒'
-    ]);
-    expect(stepsFor('push')).toEqual([
-      'machine-chest-press|3|8–12 次',
-      'incline-machine-chest-press|3|10–12 次',
+      'machine-chest-press|3–4|8–12 次',
+      'seated-cable-row|4|10–12 次',
       'seated-barbell-shoulder-press|3|8–10 次',
       'cable-triceps-pushdown|3|12–15 次'
     ]);
-    expect(stepsFor('recovery')).toEqual([
-      'prone-alternating-superman|3|每侧 12 次',
-      'doorway-chest-stretch|2|每侧 30 秒',
-      'lat-stretch|2|每侧 30 秒',
-      'thoracic-rotation|2|每侧 8–10 次'
+  });
+
+  it('encodes the exact self-contained plan 4', () => {
+    expect(workoutPlanV6.mainSequence[2].steps.map(({ exerciseId }) => exerciseId)).toEqual([
+      'band-face-pull',
+      'lat-pulldown',
+      'seated-cable-row',
+      'romanian-deadlift',
+      'hip-thrust',
+      'dead-bug',
+      'calf-raise'
     ]);
-    expect(stepsFor('pull-posture')).toEqual([
-      'seated-cable-row|4|10–12 次',
-      'prone-alternating-superman|3|每侧 12 次',
-      'band-face-pull|3|15 次',
-      'barbell-curl|3|10–12 次',
-      'cable-reverse-fly|3|12–15 次'
-    ]);
-    expect(stepsFor('full-body')).toEqual([
-      'machine-chest-press|3|12 次',
-      'seated-cable-row|3|12 次',
-      'seated-leg-extension|3|15 次',
-      'cable-triceps-pushdown|3|12–15 次',
-      'barbell-curl|3|12 次',
-      'plank|3|30 秒'
+    expect(stepsFor('plan-4')).toEqual([
+      'band-face-pull|3|12–15 次',
+      'lat-pulldown|4|10–12 次',
+      'seated-cable-row|3|10–12 次',
+      'romanian-deadlift|4|8–10 次',
+      'hip-thrust|3|12–15 次',
+      'dead-bug|3|每侧 10 次',
+      'calf-raise|3|15–20 次'
     ]);
   });
 
-  it('provides complete action guidance and the one permitted alternative', () => {
-    expect(workoutPlanV5.exercises).toHaveLength(23);
-    expect(workoutPlanV5.exercises.every((exercise) => exercise.imagePath === `/exercises/${exercise.id}.webp`)).toBe(true);
-    expect(workoutPlanV5.exercises.every((exercise) => exercise.cues.length >= 1 && exercise.cues.length <= 3)).toBe(true);
-    expect(workoutPlanV5.exercises.every((exercise) => exercise.commonMistakes.length >= 1)).toBe(true);
-    expect(workoutPlanV5.exercises.find((exercise) => exercise.id === 'cable-reverse-fly')).toMatchObject({
-      name: '绳索反向飞鸟',
-      alternativeExerciseId: 'dumbbell-reverse-fly'
-    });
-    expect(workoutPlanV5.exercises.filter((exercise) => exercise.alternativeExerciseId !== null)).toEqual([
-      expect.objectContaining({ id: 'cable-reverse-fly', alternativeExerciseId: 'dumbbell-reverse-fly' })
-    ]);
-  });
-
-  it('composes warmup once before the selected formal workout without sharing mutable snapshots', () => {
-    const snapshot = composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5);
-
-    expect(snapshot.steps.map((step) => step.exerciseId)).toEqual([
-      'foam-roll-target',
+  it('encodes the exact self-contained plan 1', () => {
+    expect(workoutPlanV6.mainSequence[3].steps.map(({ exerciseId }) => exerciseId)).toEqual([
+      'foam-roll-back-shoulder',
       'band-overhead-pass-through',
-      'inchworm',
-      'bodyweight-squat',
-      'seated-leg-extension',
-      'lunge',
-      'medicine-ball-overhead-slam',
-      'plank'
+      'prone-alternating-superman',
+      'cable-upright-row',
+      'dumbbell-lying-triceps-extension',
+      'barbell-curl'
     ]);
-    expect(snapshot.steps.filter((step) => step.exerciseId === 'inchworm')).toHaveLength(1);
+    expect(stepsFor('plan-1')).toEqual([
+      'foam-roll-back-shoulder|1|3–5 分钟',
+      'band-overhead-pass-through|2|10–15 次',
+      'prone-alternating-superman|3|每侧 12 次',
+      'cable-upright-row|3|10–12 次',
+      'dumbbell-lying-triceps-extension|3|10–12 次',
+      'barbell-curl|3|10–12 次'
+    ]);
+  });
+
+  it('provides complete exercise guidance', () => {
+    expect(workoutPlanV6.exercises.every((exercise) => exercise.imagePath === `/exercises/${exercise.id}.webp`)).toBe(true);
+    expect(workoutPlanV6.exercises.every((exercise) => exercise.cues.length >= 1 && exercise.cues.length <= 3)).toBe(true);
+    expect(workoutPlanV6.exercises.every((exercise) => exercise.commonMistakes.length >= 1)).toBe(true);
+  });
+
+  it('composes only the selected template steps without sharing mutable snapshots', () => {
+    const snapshot = composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6);
+
+    expect(snapshot.steps).toHaveLength(7);
+    expect(snapshot.steps[0].exerciseId).toBe('foam-roll-legs');
     expect(Object.isFrozen(snapshot)).toBe(true);
     expect(Object.isFrozen(snapshot.steps)).toBe(true);
     expect(Object.isFrozen(snapshot.steps[0])).toBe(true);
-    expect(snapshot.steps[0]).not.toBe(workoutPlanV5.warmup[0]);
+    expect(snapshot.steps[0]).not.toBe(workoutPlanV6.mainSequence[0].steps[0]);
   });
 });

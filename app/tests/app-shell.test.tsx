@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../src/app/routes';
 import { ErrorBoundary } from '../src/app/ErrorBoundary';
 import { composeWorkout } from '../src/domain/composeWorkout';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 
 const databaseNames: string[] = [];
@@ -41,7 +41,7 @@ describe('AppShell routes', () => {
 
   it('keeps workout and exercise detail routes outside the tab shell', async () => {
     const repository = await repositoryForTest();
-    await repository.startDraft(composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5), '2026-08-07T08:00:00.000Z');
+    await repository.startDraft(composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6), '2026-08-07T08:00:00.000Z');
     const workoutView = render(
       <MemoryRouter initialEntries={['/workout']}>
         <AppRoutes repository={repository} />

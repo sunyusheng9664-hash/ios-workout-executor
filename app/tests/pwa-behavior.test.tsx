@@ -7,7 +7,7 @@ import { AppRoutes } from '../src/app/routes';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 import { composeWorkout } from '../src/domain/composeWorkout';
 import type { WorkoutRepository } from '../src/domain/types';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 import {
   createPwaController,
   type PwaController,
@@ -203,7 +203,7 @@ describe('offline and safe update state', () => {
   it('does not offer immediate refresh while an active workout exists', async () => {
     const repository = await repositoryForTest();
     await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6),
       '2026-08-07T08:00:00.000Z'
     );
     const harness = registrationHarness();
@@ -223,7 +223,7 @@ describe('offline and safe update state', () => {
     harness.needRefresh();
     const updateButton = await screen.findByRole('button', { name: '立即更新' });
     await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6),
       '2026-08-07T08:00:00.000Z'
     );
 
@@ -309,7 +309,7 @@ describe('offline and safe update state', () => {
     await user.click(await screen.findByRole('button', { name: '立即更新' }));
     const manualReload = await screen.findByRole('button', { name: '重新载入应用' });
     const draft = await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6),
       '2026-08-07T08:00:00.000Z'
     );
 
@@ -356,7 +356,7 @@ describe('offline and safe update state', () => {
     harness.needRefresh();
     await user.click(await screen.findByRole('button', { name: '立即更新' }));
     const draft = await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6),
       '2026-08-07T08:00:00.000Z'
     );
 
@@ -374,7 +374,7 @@ describe('offline and safe update state', () => {
   it('keeps an existing workout resumable while a controlling update waits', async () => {
     const repository = await repositoryForTest();
     await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6),
       '2026-08-07T08:00:00.000Z'
     );
     const harness = registrationHarness();

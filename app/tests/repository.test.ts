@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 import { resolveNextWorkout } from '../src/domain/resolveNextWorkout';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
-import type { ExercisePerformance, WorkoutSnapshot } from '../src/domain/types';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
+import type {
+  AppMeta,
+  ExercisePerformance,
+  UserSettings,
+  WorkoutDraft,
+  WorkoutRecord,
+  WorkoutSnapshot
+} from '../src/domain/types';
 
 const databaseNames: string[] = [];
 
@@ -21,6 +28,43 @@ const repositoryForTest = async () => {
   const name = `workout-repository-test-${crypto.randomUUID()}`;
   databaseNames.push(name);
   return createWorkoutRepository(name);
+};
+
+const seedVersionOneDatabase = async (
+  name: string,
+  meta: AppMeta,
+  draft: WorkoutDraft,
+  record: WorkoutRecord
+): Promise<void> => {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open(name, 1);
+    request.addEventListener('upgradeneeded', () => {
+      const database = request.result;
+      database.createObjectStore('meta', { keyPath: 'id' });
+      database.createObjectStore('settings', { keyPath: 'id' });
+      database.createObjectStore('drafts');
+      const records = database.createObjectStore('records', { keyPath: 'id' });
+      records.createIndex('by-completedAt', 'completedAt');
+      records.createIndex('by-status', 'status');
+
+      const transaction = request.transaction;
+      if (!transaction) throw new Error('MISSING_UPGRADE_TRANSACTION');
+      transaction.objectStore('meta').put(meta);
+      transaction.objectStore('settings').put({
+        id: 'singleton',
+        installHelpDismissed: false,
+        lastBackupAt: null,
+        storagePersisted: null
+      } satisfies UserSettings);
+      transaction.objectStore('drafts').put(draft, 'active');
+      transaction.objectStore('records').put(record);
+    });
+    request.addEventListener('success', () => {
+      request.result.close();
+      resolve();
+    });
+    request.addEventListener('error', () => reject(request.error));
+  });
 };
 
 const legsSnapshot = (): WorkoutSnapshot => ({
@@ -55,7 +99,7 @@ describe('WorkoutRepository', () => {
     await expect(repository.getMeta()).resolves.toMatchObject({
       id: 'singleton',
       schemaVersion: 1,
-      planVersion: '2026-08-06-v5'
+      planVersion: '2026-08-10-v6'
     });
     await expect(repository.getSettings()).resolves.toEqual({
       id: 'singleton',
@@ -63,6 +107,46 @@ describe('WorkoutRepository', () => {
       lastBackupAt: null,
       storagePersisted: null
     });
+  });
+
+  it('updates only metadata when opening a v1 database with persisted v5 snapshots', async () => {
+    const name = `workout-repository-test-${crypto.randomUUID()}`;
+    databaseNames.push(name);
+    const legacyDraft: WorkoutDraft = {
+      id: 'legacy-draft',
+      snapshot: legsSnapshot(),
+      startedAt: '2026-08-07T08:00:00.000Z',
+      currentStepIndex: 2,
+      updatedAt: '2026-08-07T08:05:00.000Z'
+    };
+    const legacyRecord: WorkoutRecord = {
+      id: 'legacy-record',
+      snapshot: pullSnapshot(),
+      startedAt: '2026-08-06T08:00:00.000Z',
+      completedAt: '2026-08-06T09:00:00.000Z',
+      updatedAt: '2026-08-06T09:00:00.000Z',
+      status: 'completed',
+      performances: [],
+      note: null
+    };
+    const legacyMeta: AppMeta = {
+      id: 'singleton',
+      schemaVersion: 1,
+      planVersion: '2026-08-06-v5',
+      installedAt: '2026-08-06T00:00:00.000Z'
+    };
+    await seedVersionOneDatabase(name, legacyMeta, legacyDraft, legacyRecord);
+    const draftBefore = structuredClone(legacyDraft);
+    const recordBefore = structuredClone(legacyRecord);
+
+    const repository = await createWorkoutRepository(name);
+
+    await expect(repository.getMeta()).resolves.toEqual({
+      ...legacyMeta,
+      planVersion: '2026-08-10-v6'
+    });
+    await expect(repository.getActiveDraft()).resolves.toEqual(draftBefore);
+    await expect(repository.getRecords()).resolves.toEqual([recordBefore]);
   });
 
   it('rejects starting a second draft while an active draft exists', async () => {
@@ -171,6 +255,6 @@ describe('WorkoutRepository', () => {
     const records = await repository.getRecords();
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({ id: draft.id, status: 'undone' });
-    expect(resolveNextWorkout(workoutPlanV5, records, null).template.id).toBe('legs-core');
+    expect(resolveNextWorkout(workoutPlanV6, records, null).template.id).toBe('plan-3');
   });
 });

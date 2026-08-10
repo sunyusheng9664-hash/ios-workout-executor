@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { composeWorkout } from '../src/domain/composeWorkout';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 import { moveToCompletion, openToday, seedActiveDraft, startVisibleWorkout } from './helpers';
 
 test('fresh data starts legs at the common warmup and resumes the exact saved step after page recreation', async ({ context, page }) => {
@@ -41,7 +41,7 @@ test('double confirmation stores one main completion, advances to push, and reco
   await expect(page.getByText('累计主训练 1 次')).toBeVisible();
   await expect(page.getByRole('region', { name: '训练记录' }).getByRole('listitem')).toHaveCount(1);
 
-  const recoverySnapshot = composeWorkout(workoutPlanV5.auxiliary[0], workoutPlanV5);
+  const recoverySnapshot = composeWorkout(workoutPlanV6.auxiliary[0], workoutPlanV6);
   await seedActiveDraft(page, recoverySnapshot);
   await page.goto('/workout');
   await expect(page.getByRole('heading', { name: '泡沫轴放松目标区域' })).toBeVisible();

@@ -15,8 +15,7 @@ const snapshotStep = (step: WorkoutStep, exercise: ExerciseDefinition): WorkoutS
 
 export function composeWorkout(template: WorkoutTemplate, plan: WorkoutPlan): WorkoutSnapshot {
   const exercises = new Map(plan.exercises.map((exercise) => [exercise.id, exercise]));
-  const sourceSteps = [...plan.warmup, ...template.steps];
-  const steps = sourceSteps.map((step) => {
+  const steps = template.steps.map((step) => {
     const exercise = exercises.get(step.exerciseId);
     if (!exercise) throw new Error(`UNKNOWN_EXERCISE:${step.exerciseId}`);
     return snapshotStep(step, exercise);

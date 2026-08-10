@@ -169,6 +169,32 @@ describe('backupService', () => {
     expect(parseBackup(JSON.stringify(backup))).toEqual(backup);
   });
 
+  it('round-trips the exact variable set count used by the v6 plan', () => {
+    const variableSetDraft = draft(
+      'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60',
+      '2026-08-10T02:00:00.000Z'
+    );
+    variableSetDraft.snapshot.planVersion = '2026-08-10-v6';
+    variableSetDraft.snapshot.steps[0].prescription.sets = '3–4';
+    const backup = envelope({
+      planVersion: '2026-08-10-v6',
+      drafts: [variableSetDraft]
+    });
+
+    expect(parseBackup(JSON.stringify(backup))).toEqual(backup);
+  });
+
+  it('rejects every non-integer set string other than the exact v6 range', () => {
+    const invalidDraft = draft(
+      'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60',
+      '2026-08-10T02:00:00.000Z'
+    );
+    invalidDraft.snapshot.steps[0].prescription.sets = '2–4' as '3–4';
+
+    expect(() => parseBackup(JSON.stringify(envelope({ drafts: [invalidDraft] }))))
+      .toThrow('INVALID_BACKUP');
+  });
+
   it('counts incoming additions, updates, and identical records without counting settings', () => {
     const sameId = 'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60';
     const updateId = '783a63b9-a592-439e-8ecf-6eea3f123001';
@@ -287,7 +313,8 @@ describe('backupService', () => {
     await expect(repository.replaceAll(invalidForIndexedDb)).rejects.toMatchObject({ name: 'DataCloneError' });
     expect(await createBackup(repository, '2026-08-07T03:00:00.000Z')).toEqual({
       ...local,
-      exportedAt: '2026-08-07T03:00:00.000Z'
+      exportedAt: '2026-08-07T03:00:00.000Z',
+      planVersion: '2026-08-10-v6'
     });
   });
 });

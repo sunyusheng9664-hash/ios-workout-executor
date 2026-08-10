@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../src/app/routes';
 import { composeWorkout } from '../src/domain/composeWorkout';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 import type { WorkoutRepository, WorkoutSnapshot } from '../src/domain/types';
 
@@ -36,7 +36,7 @@ const renderApp = (repository: WorkoutRepository, initialEntry = '/') =>
     </MemoryRouter>
   );
 
-const mainSnapshot = (): WorkoutSnapshot => composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5);
+const mainSnapshot = (): WorkoutSnapshot => composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6);
 
 const compactMainSnapshot = (stepCount = 2): WorkoutSnapshot => {
   const snapshot = mainSnapshot();
@@ -386,7 +386,7 @@ describe('completion sequence and same-day undo', () => {
     const repository = await repositoryForTest();
     const legs = await repository.startDraft(mainSnapshot(), '2026-08-05T07:00:00.000Z');
     await repository.completeDraft(legs.id, [], null, '2026-08-05T08:00:00.000Z');
-    const recovery = composeWorkout(workoutPlanV5.auxiliary[0], workoutPlanV5);
+    const recovery = composeWorkout(workoutPlanV6.auxiliary[0], workoutPlanV6);
     const user = await openCompletion(repository, { ...recovery, steps: recovery.steps.slice(3, 4) });
 
     await user.click(screen.getByRole('button', { name: '确认完成' }));
@@ -416,12 +416,12 @@ describe('completion sequence and same-day undo', () => {
   it('rapid repeated undo activation changes only the newest of two same-day completions', async () => {
     const repository = await repositoryForTest();
     const first = await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6),
       '2026-08-07T05:00:00.000Z'
     );
     await repository.completeDraft(first.id, [], null, '2026-08-07T06:00:00.000Z');
     const second = await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[1], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[1], workoutPlanV6),
       '2026-08-07T06:30:00.000Z'
     );
     await repository.completeDraft(second.id, [], null, '2026-08-07T07:00:00.000Z');

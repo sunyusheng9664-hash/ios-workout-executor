@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TodayPage } from '../src/features/today/TodayPage';
 import { composeWorkout } from '../src/domain/composeWorkout';
-import { workoutPlanV5 } from '../src/domain/workoutPlanV5';
+import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 import type { WorkoutDraft, WorkoutRepository } from '../src/domain/types';
 
@@ -50,7 +50,7 @@ describe('TodayPage', () => {
 
   it('offers to continue an active draft', async () => {
     const repository = await repositoryForTest();
-    await repository.startDraft(composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5), '2026-08-07T07:00:00.000Z');
+    await repository.startDraft(composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6), '2026-08-07T07:00:00.000Z');
 
     await renderPage(repository);
 
@@ -60,7 +60,7 @@ describe('TodayPage', () => {
   it('shows the last completed workout and advances the main sequence', async () => {
     const repository = await repositoryForTest();
     const draft = await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6),
       '2026-08-06T07:00:00.000Z'
     );
     await repository.completeDraft(draft.id, [], null, '2026-08-06T08:00:00.000Z');
@@ -78,12 +78,12 @@ describe('TodayPage', () => {
   it('counts only completed main workouts in the current local week', async () => {
     const repository = await repositoryForTest();
     const mainDraft = await repository.startDraft(
-      composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5),
+      composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6),
       '2026-08-04T07:00:00.000Z'
     );
     await repository.completeDraft(mainDraft.id, [], null, '2026-08-04T08:00:00.000Z');
     const auxiliaryDraft = await repository.startDraft(
-      composeWorkout(workoutPlanV5.auxiliary[1], workoutPlanV5),
+      composeWorkout(workoutPlanV6.auxiliary[1], workoutPlanV6),
       '2026-08-05T07:00:00.000Z'
     );
     await repository.completeDraft(auxiliaryDraft.id, [], null, '2026-08-05T08:00:00.000Z');
@@ -127,7 +127,7 @@ describe('TodayPage', () => {
     await user.click(start);
     expect(startCalls).toBe(1);
 
-    const snapshot = composeWorkout(workoutPlanV5.mainSequence[0], workoutPlanV5);
+    const snapshot = composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6);
     await act(async () => {
       resolveStart({
         id: 'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60',

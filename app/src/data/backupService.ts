@@ -74,7 +74,8 @@ const parseSnapshot = (value: unknown): WorkoutSnapshot => {
 const parseStepSnapshot = (value: unknown): WorkoutStepSnapshot => {
   const source = asObject(value);
   const prescription = asObject(source.prescription);
-  if (!Number.isInteger(prescription.sets) || (prescription.sets as number) <= 0) return invalidBackup();
+  const sets = prescription.sets;
+  if (sets !== '3–4' && (!Number.isInteger(sets) || (sets as number) <= 0)) return invalidBackup();
 
   return {
     stepId: requiredString(source.stepId),
@@ -82,7 +83,7 @@ const parseStepSnapshot = (value: unknown): WorkoutStepSnapshot => {
     exerciseName: requiredString(source.exerciseName),
     imagePath: requiredString(source.imagePath),
     prescription: {
-      sets: prescription.sets as number,
+      sets: sets as number | '3–4',
       target: requiredString(prescription.target)
     },
     cues: requiredStringArray(source.cues),

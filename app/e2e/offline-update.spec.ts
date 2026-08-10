@@ -21,8 +21,8 @@ test('the production service worker keeps the shell, plan, and exercise image us
     await page.reload();
     await expect(page.getByRole('heading', { name: '训练执行器' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '训练计划' })).toBeVisible();
-    await page.getByRole('link', { name: '徒手深蹲' }).click();
-    const image = page.getByRole('img', { name: '徒手深蹲动作示意图' });
+    await page.getByRole('link', { name: '泡沫轴腿部放松' }).click();
+    const image = page.getByRole('img', { name: '泡沫轴腿部放松动作示意图' });
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   } finally {
@@ -37,7 +37,7 @@ test('a real waiting service worker defers reload while a draft stays resumable'
   await openToday(page);
   await waitForServiceWorkerControl(page);
   await startVisibleWorkout(page);
-  await expect(page.getByRole('heading', { name: '泡沫轴放松目标区域' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '泡沫轴腿部放松' })).toBeVisible();
   await page.getByRole('button', { name: '退出训练' }).click();
   await expect(page.getByRole('button', { name: '继续训练' })).toBeVisible();
 
@@ -62,7 +62,7 @@ test('a real waiting service worker defers reload while a draft stays resumable'
     const resume = page.getByRole('button', { name: '继续训练' });
     await expect(resume).toBeEnabled();
     await resume.click();
-    await expect(page.getByRole('heading', { name: '泡沫轴放松目标区域' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '泡沫轴腿部放松' })).toBeVisible();
     await expect(page).toHaveURL(/\/workout$/);
   } finally {
     await writeFile(servedServiceWorkerPath, originalServedWorker, 'utf8');

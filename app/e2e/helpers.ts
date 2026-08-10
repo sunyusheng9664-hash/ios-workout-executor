@@ -5,7 +5,10 @@ export const DATABASE_NAME = 'workout-executor';
 
 export async function openToday(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '腿 + 核心' })).toBeVisible();
+  await expect(page.getByRole('heading', {
+    name: '计划 3：腿 + 核心 + 胸肩手臂',
+    exact: true
+  })).toBeVisible();
 }
 
 export async function startVisibleWorkout(page: Page): Promise<void> {
@@ -39,7 +42,7 @@ export async function seedActiveDraft(page: Page, snapshot: WorkoutSnapshot, cur
 
   await page.evaluate(async ({ databaseName, value }) => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 1);
+      const request = indexedDB.open(databaseName);
       request.addEventListener('success', () => resolve(request.result));
       request.addEventListener('error', () => reject(request.error));
     });
@@ -59,7 +62,7 @@ export async function seedActiveDraft(page: Page, snapshot: WorkoutSnapshot, cur
 export async function clearWorkoutState(page: Page): Promise<void> {
   await page.evaluate(async (databaseName) => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 1);
+      const request = indexedDB.open(databaseName);
       request.addEventListener('success', () => resolve(request.result));
       request.addEventListener('error', () => reject(request.error));
     });
@@ -84,7 +87,7 @@ export interface BrowserWorkoutState {
 export async function readWorkoutState(page: Page): Promise<BrowserWorkoutState> {
   return page.evaluate(async (databaseName) => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 1);
+      const request = indexedDB.open(databaseName);
       request.addEventListener('success', () => resolve(request.result));
       request.addEventListener('error', () => reject(request.error));
     });

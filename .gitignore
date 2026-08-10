@@ -9,6 +9,10 @@ coverage/
 logs/
 *.log
 .worktrees/
+.netlify/
+app/test-results/
+app/playwright-report/
+app/blob-report/
 
 DerivedData/
 .build/

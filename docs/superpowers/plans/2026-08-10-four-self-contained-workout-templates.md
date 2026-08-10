@@ -41,7 +41,6 @@
 
 **Files:**
 - Create: `app/src/domain/workoutPlanV6.ts`
-- Delete: `app/src/domain/workoutPlanV5.ts`
 - Modify: `app/src/domain/types.ts`, `app/src/domain/composeWorkout.ts`, `app/src/domain/resolveNextWorkout.ts`, `app/src/data/db.ts`
 - Modify: `app/tests/plan.test.ts`, `app/tests/resolver.test.ts`, `app/tests/repository.test.ts`, `app/tests/history-page.test.tsx`, `app/tests/app-shell.test.tsx`, `app/tests/pwa-behavior.test.tsx`, `app/tests/backup.test.ts`, `app/tests/session-flow.test.tsx`, `app/tests/today-page.test.tsx`, `app/tests/plan-page.test.tsx`, `app/tests/assets.test.ts`, `app/e2e/core-workout.spec.ts`
 
@@ -70,7 +69,20 @@
   ]);
   ```
 
-  Add equivalent exact ID / set / target assertions for plan 4 (`band-face-pull` through `calf-raise`) and plan 1 (`foam-roll-back-shoulder` through `barbell-curl`). Assert `composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6)` contains exactly seven steps and its first step is `foam-roll-legs`; do not reference `plan.warmup`.
+  Add these exact ID assertions for the two remaining main templates, plus exact set / target assertions for all four templates:
+
+  ```ts
+  expect(workoutPlanV6.mainSequence[2].steps.map(({ exerciseId }) => exerciseId)).toEqual([
+    'band-face-pull', 'lat-pulldown', 'seated-cable-row', 'romanian-deadlift',
+    'hip-thrust', 'dead-bug', 'calf-raise'
+  ]);
+  expect(workoutPlanV6.mainSequence[3].steps.map(({ exerciseId }) => exerciseId)).toEqual([
+    'foam-roll-back-shoulder', 'band-overhead-pass-through', 'prone-alternating-superman',
+    'cable-upright-row', 'dumbbell-lying-triceps-extension', 'barbell-curl'
+  ]);
+  ```
+
+  Assert `composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6)` contains exactly seven steps and its first step is `foam-roll-legs`; do not reference `plan.warmup`.
 
 - [ ] **Step 2: Add failing resolver tests for v6 rotation and a persisted v5 draft.**
 
@@ -104,7 +116,7 @@
   3. Encode exact prescriptions: plan 3 `1×3–5 分钟`, `3×10–12 次`, `2×8 次`, `3×12–15 次`, `3×10–12 次`, `3×12–15 次`, `3×12–15 次`; plan 2 `1×3–5 分钟`, `2×每侧 12 次`, `2×10–15 次`, `3–4×8–12 次`, `4×10–12 次`, `3×8–10 次`, `3×12–15 次`; plan 4 `3×12–15 次`, `4×10–12 次`, `3×10–12 次`, `4×8–10 次`, `3×12–15 次`, `3×每侧 10 次`, `3×15–20 次`; plan 1 `1×3–5 分钟`, `2×10–15 次`, `3×每侧 12 次`, `3×10–12 次`, `3×10–12 次`, `3×10–12 次`.
   4. Make `composeWorkout` map `template.steps` only. Keep its frozen-copy behavior.
   5. For a draft, return a display template reconstructed from `draft.snapshot` (`id`, `title`, `category`, empty `steps`) rather than looking up the ID in the current plan. In Today, use `draft.snapshot` as the resume preview and only call `composeWorkout` for a new start.
-  6. Move every active-plan import from `workoutPlanV5` to `workoutPlanV6`, then delete `workoutPlanV5.ts`. Tests that simulate a v5 draft or record must use a literal immutable snapshot object rather than importing the retired plan module.
+  6. Move active-plan imports in the listed domain/repository/test files from `workoutPlanV5` to `workoutPlanV6`. Keep `workoutPlanV5.ts` temporarily because the UI migration task still imports it; tests that simulate a v5 draft or record must use a literal immutable snapshot object rather than importing the retired plan module.
 
 - [ ] **Step 5: Raise the database metadata migration.**
 
@@ -117,7 +129,7 @@
   Expected: PASS.
 
   ```bash
-  git add -u app/src/domain app/src/data/db.ts
+  git add app/src/domain/types.ts app/src/domain/composeWorkout.ts app/src/domain/resolveNextWorkout.ts app/src/data/db.ts
   git add app/src/domain/workoutPlanV6.ts app/tests/plan.test.ts app/tests/resolver.test.ts app/tests/repository.test.ts app/tests/history-page.test.tsx app/tests/app-shell.test.tsx app/tests/pwa-behavior.test.tsx app/tests/backup.test.ts
   git commit -m "feat: add self-contained workout templates"
   ```
@@ -179,6 +191,7 @@
 ### Task 3: Update the Today, Plan, and action-detail UI to remove global warmup behavior
 
 **Files:**
+- Delete: `app/src/domain/workoutPlanV5.ts`
 - Modify: `app/src/features/today/TodayPage.tsx`, `app/src/features/plan/PlanPage.tsx`, `app/src/features/plan/ExerciseDetailPage.tsx`, `app/src/styles/global.css`
 - Modify: `app/tests/today-page.test.tsx`, `app/tests/plan-page.test.tsx`, `app/tests/session-flow.test.tsx`, `app/e2e/core-workout.spec.ts`
 
@@ -211,7 +224,7 @@
   2. In PlanPage, replace introductory copy with `每套计划都包含自己的准备动作和正式训练动作。`; remove the common-warmup card; render current main templates in their defined order, then auxiliary templates.
   3. In ExerciseDetailPage, remove the `common-warmup` branch from `templateSteps`; lookup context only across active templates.
   4. Remove the unused `.warmup-row` CSS rule if no component retains that class.
-  5. Update all source imports and test fixtures to `workoutPlanV6`; keep literal old snapshot data only in migration tests.
+  5. Update the three UI source imports to `workoutPlanV6`, delete `workoutPlanV5.ts` after every production import is migrated, and keep literal old snapshot data only in migration tests.
 
 - [ ] **Step 4: Run focused UI tests and commit.**
 

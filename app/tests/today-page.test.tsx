@@ -58,9 +58,10 @@ describe('TodayPage', () => {
 
     expect(within(screen.getByRole('region', { name: '上次训练' })).getByText('还没有完成记录')).toBeInTheDocument();
     const preview = screen.getByRole('region', { name: '本次训练内容' });
-    const preparatory = within(preview).getByText('腿部泡沫轴放松');
+    const preparatory = within(preview).getByText('泡沫轴腿部放松');
     const formal = within(preview).getByText('坐姿腿屈伸');
     expect(preparatory.compareDocumentPosition(formal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(preview).getByText('绳索下压')).toBeInTheDocument();
     expect(within(preview).queryByText('热身开始')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '开始本次训练' })).toBeInTheDocument();
   });

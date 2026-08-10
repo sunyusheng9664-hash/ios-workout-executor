@@ -75,7 +75,7 @@ describe('guided workout session', () => {
 
     await user.click(await screen.findByRole('button', { name: '开始本次训练' }));
 
-    expect(await screen.findByRole('heading', { name: '腿部泡沫轴放松' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '泡沫轴腿部放松' })).toBeInTheDocument();
     expect(screen.getByText('动作 1 / 7')).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.toMatchObject({
       currentStepIndex: 0,
@@ -88,14 +88,14 @@ describe('guided workout session', () => {
     await repository.startDraft(mainSnapshot(), NOW.toISOString());
     const user = userEvent.setup();
     renderApp(repository, '/workout');
-    await screen.findByRole('heading', { name: '腿部泡沫轴放松' });
+    await screen.findByRole('heading', { name: '泡沫轴腿部放松' });
 
     await user.click(screen.getByRole('button', { name: '下一项' }));
     expect(await screen.findByRole('heading', { name: '仰卧屈膝药球过顶下放' })).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.toMatchObject({ currentStepIndex: 1 });
 
     await user.click(screen.getByRole('button', { name: '上一项' }));
-    expect(await screen.findByRole('heading', { name: '腿部泡沫轴放松' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '泡沫轴腿部放松' })).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.toMatchObject({ currentStepIndex: 0 });
   });
 
@@ -117,7 +117,7 @@ describe('guided workout session', () => {
     const repository = await repositoryForTest();
     await repository.startDraft(mainSnapshot(), NOW.toISOString());
     const view = renderApp(repository, '/workout');
-    await screen.findByRole('heading', { name: '腿部泡沫轴放松' });
+    await screen.findByRole('heading', { name: '泡沫轴腿部放松' });
 
     fireEvent.click(screen.getByRole('button', { name: '下一项' }));
     view.unmount();

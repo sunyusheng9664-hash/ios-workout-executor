@@ -37,7 +37,7 @@ export const workoutPlanV6: WorkoutPlan = {
   id: 'personal-standard-plan',
   version: '2026-08-10-v6',
   exercises: [
-    exercise('foam-roll-legs', '腿部泡沫轴放松', ['缓慢滚动腿部肌群', '酸痛点减轻压力'], ['直接碾压膝关节']),
+    exercise('foam-roll-legs', '泡沫轴腿部放松', ['缓慢滚动腿部肌群', '酸痛点减轻压力'], ['直接碾压膝关节']),
     exercise('supine-knee-bent-medicine-ball-overhead-lower', '仰卧屈膝药球过顶下放', ['腰背保持稳定', '双臂缓慢过顶'], ['下背拱起']),
     exercise('inchworm', '毛毛虫爬', ['核心收紧', '双手逐步向前'], ['腰部下沉']),
     exercise('seated-leg-extension', '坐姿腿屈伸', ['膝关节对齐器械轴心', '伸膝过程可控'], ['借惯性甩动']),

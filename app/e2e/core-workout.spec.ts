@@ -32,7 +32,7 @@ test('fresh data starts plan 3 at its first preparation step and resumes the exa
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '计划 3：腿 + 核心 + 胸肩手臂' })).toBeVisible();
   await startVisibleWorkout(page);
-  await expect(page.getByRole('heading', { name: '腿部泡沫轴放松' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '泡沫轴腿部放松' })).toBeVisible();
 
   await page.getByRole('button', { name: '下一项' }).click();
   await page.getByRole('button', { name: '下一项' }).click();
@@ -46,6 +46,10 @@ test('fresh data starts plan 3 at its first preparation step and resumes the exa
   await resumedPage.getByRole('button', { name: '继续训练' }).click();
   await expect(resumedPage.getByRole('heading', { name: '毛毛虫爬' })).toBeVisible();
   await expect(resumedPage.getByText('动作 3 / 7')).toBeVisible();
+  await moveToCompletion(resumedPage);
+  await resumedPage.getByRole('button', { name: '确认完成' }).click();
+  await resumedPage.getByRole('link', { name: '返回今日' }).click();
+  await expect(resumedPage.getByRole('heading', { name: '计划 2：胸 + 背 + 肩' })).toBeVisible();
 });
 
 test('double confirmation stores one main completion, advances to push, and recovery does not advance again', async ({ page }) => {

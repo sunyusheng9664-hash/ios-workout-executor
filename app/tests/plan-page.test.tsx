@@ -64,7 +64,7 @@ describe('ExerciseDetailPage', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('img', { name: '腿部泡沫轴放松动作示意图' })).toHaveAttribute('src', '/exercises/foam-roll-legs.webp');
+    expect(screen.getByRole('img', { name: '泡沫轴腿部放松动作示意图' })).toHaveAttribute('src', '/exercises/foam-roll-legs.webp');
     expect(screen.getByText('1 组 × 3–5 分钟')).toBeInTheDocument();
     expect(screen.getByText('缓慢滚动腿部肌群')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: '常见错误' })).not.toHaveAttribute('open');

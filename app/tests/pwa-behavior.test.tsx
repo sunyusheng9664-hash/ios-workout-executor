@@ -386,7 +386,7 @@ describe('offline and safe update state', () => {
     expect(resume).toBeEnabled();
     await user.click(resume);
 
-    expect(await screen.findByRole('heading', { name: '腿部泡沫轴放松' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '泡沫轴腿部放松' })).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.not.toBeNull();
     expect(harness.reloadPage).not.toHaveBeenCalled();
   });

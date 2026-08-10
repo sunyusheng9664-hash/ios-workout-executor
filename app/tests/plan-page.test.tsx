@@ -84,6 +84,20 @@ describe('ExerciseDetailPage', () => {
     expect(screen.queryByText('3 组 × 每侧 12 次')).not.toBeInTheDocument();
   });
 
+  it('shows the complete upright-row safety boundary in the action detail', () => {
+    render(
+      <MemoryRouter initialEntries={['/plan/exercises/cable-upright-row?templateId=plan-1&stepId=plan-1-cable-upright-row']}>
+        <Routes>
+          <Route path="/plan/exercises/:exerciseId" element={<ExerciseDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('使用轻重量，肘部不高于肩。')).toBeVisible();
+    expect(screen.getByText('全程保持无痛，不用耸肩或借力。')).toBeVisible();
+    expect(screen.getByText('出现刺痛、卡顿或不适加重时立即停止，并寻求专业评估。')).toBeVisible();
+  });
+
   it('carries template and step context in every exercise link', () => {
     render(
       <MemoryRouter>

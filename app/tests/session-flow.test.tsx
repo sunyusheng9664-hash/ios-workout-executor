@@ -68,6 +68,23 @@ const openCompletion = async (repository: WorkoutRepository, snapshot = compactM
 };
 
 describe('guided workout session', () => {
+  it('shows the complete upright-row safety boundary during execution', async () => {
+    const repository = await repositoryForTest();
+    const planOne = composeWorkout(workoutPlanV6.mainSequence[3], workoutPlanV6);
+    const uprightRow = planOne.steps.find(({ exerciseId }) => exerciseId === 'cable-upright-row');
+    if (!uprightRow) throw new Error('MISSING_UPRIGHT_ROW');
+    await repository.startDraft({ ...planOne, steps: [uprightRow] }, NOW.toISOString());
+
+    renderApp(repository, '/workout');
+
+    expect(await screen.findByRole('heading', { name: '绳索直立划船' })).toBeVisible();
+    const guidance = screen.getByRole('region', { name: '动作要点' });
+    expect(within(guidance).getByText('使用轻重量，肘部不高于肩。')).toBeVisible();
+    expect(within(guidance).getByText('全程保持无痛，不用耸肩或借力。')).toBeVisible();
+    expect(within(guidance).getByText('出现刺痛、卡顿或不适加重时立即停止，并寻求专业评估。')).toBeVisible();
+    expect(within(guidance).getAllByRole('listitem')).toHaveLength(3);
+  });
+
   it('starts durably at the first self-contained preparation action before showing the session', async () => {
     const repository = await repositoryForTest();
     const user = userEvent.setup();
@@ -378,6 +395,44 @@ describe('guided workout session', () => {
     await screen.findByRole('heading', { name: '坐姿腿屈伸' });
 
     expect(screen.queryByRole('region', { name: '上次明确记录' })).not.toBeInTheDocument();
+  });
+});
+
+describe('auxiliary workout entry points', () => {
+  it('offers recovery, swimming, and easy-run starts from the real plan page', async () => {
+    const repository = await repositoryForTest();
+
+    renderApp(repository, '/plan');
+
+    expect(await screen.findByRole('button', { name: '开始恢复训练' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '开始游泳' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '开始慢跑' })).toBeEnabled();
+  });
+
+  it('starts recovery through the shared repository and enters its first saved step', async () => {
+    const repository = await repositoryForTest();
+    const user = userEvent.setup();
+    renderApp(repository, '/plan');
+
+    await user.click(await screen.findByRole('button', { name: '开始恢复训练' }));
+
+    expect(await screen.findByRole('heading', { name: '背部与肩部泡沫轴放松' })).toBeVisible();
+    await expect(repository.getActiveDraft()).resolves.toMatchObject({
+      currentStepIndex: 0,
+      snapshot: { templateId: 'recovery', category: 'recovery' }
+    });
+  });
+
+  it('does not replace an active draft from an auxiliary start control', async () => {
+    const repository = await repositoryForTest();
+    const existing = await repository.startDraft(mainSnapshot(), NOW.toISOString());
+    renderApp(repository, '/plan');
+
+    expect(await screen.findByText('已有训练进行中，请先继续或完成当前训练。')).toBeVisible();
+    for (const name of ['开始恢复训练', '开始游泳', '开始慢跑']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    await expect(repository.getActiveDraft()).resolves.toEqual(existing);
   });
 });
 

@@ -57,7 +57,11 @@ export const workoutPlanV6: WorkoutPlan = {
     exercise('dead-bug', '死虫式', ['腰背稳定贴靠', '对侧手腿缓慢伸展'], ['动作过快导致腰部抬起']),
     exercise('calf-raise', '提踵', ['脚踝稳定', '顶端短暂停顿'], ['借弹力快速弹动']),
     exercise('foam-roll-back-shoulder', '背部与肩部泡沫轴放松', ['缓慢滚动上背与肩后侧', '避开颈椎和关节'], ['直接碾压脊柱']),
-    exercise('cable-upright-row', '绳索直立划船', ['肘部引导向上', '只拉到肩部舒适高度'], ['耸肩或拉得过高']),
+    exercise('cable-upright-row', '绳索直立划船', [
+      '使用轻重量，肘部不高于肩。',
+      '全程保持无痛，不用耸肩或借力。',
+      '出现刺痛、卡顿或不适加重时立即停止，并寻求专业评估。'
+    ], ['耸肩或拉得过高']),
     exercise('dumbbell-lying-triceps-extension', '仰卧哑铃臂屈伸', ['上臂位置稳定', '肘部缓慢屈伸'], ['肘部过度外展']),
     exercise('barbell-curl', '杠铃弯举', ['肘部靠近身体', '上举和下放都可控'], ['身体摆动']),
     exercise('doorway-chest-stretch', '门框胸肌拉伸', ['肩膀保持下沉', '身体缓慢前移'], ['强行压痛']),
@@ -105,7 +109,7 @@ export const workoutPlanV6: WorkoutPlan = {
   ],
   auxiliary: [
     template('recovery', '恢复训练', 'recovery', [
-      ['prone-alternating-superman', 3, '每侧 12 次'],
+      ['foam-roll-back-shoulder', 1, '3–5 分钟'],
       ['doorway-chest-stretch', 2, '每侧 30 秒'],
       ['lat-stretch', 2, '每侧 30 秒'],
       ['thoracic-rotation', 2, '每侧 8–10 次']

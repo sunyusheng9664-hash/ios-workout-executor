@@ -1,32 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { composeWorkout } from '../src/domain/composeWorkout';
-import type { WorkoutSnapshot } from '../src/domain/types';
-import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
+import { expect, test } from '@playwright/test';
 import { moveToCompletion, startVisibleWorkout } from './helpers';
-
-const seedActiveDraft = async (page: Page, snapshot: WorkoutSnapshot): Promise<void> => {
-  await page.evaluate(async (value) => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('workout-executor');
-      request.addEventListener('success', () => resolve(request.result));
-      request.addEventListener('error', () => reject(request.error));
-    });
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction('drafts', 'readwrite');
-      transaction.objectStore('drafts').put({
-        id: crypto.randomUUID(),
-        snapshot: value,
-        startedAt: new Date().toISOString(),
-        currentStepIndex: 0,
-        updatedAt: new Date().toISOString()
-      }, 'active');
-      transaction.addEventListener('complete', () => resolve());
-      transaction.addEventListener('abort', () => reject(transaction.error));
-      transaction.addEventListener('error', () => reject(transaction.error));
-    });
-    database.close();
-  }, snapshot);
-};
 
 test('fresh data starts plan 3 at its first preparation step and resumes the exact saved step after page recreation', async ({ context, page }) => {
   await page.goto('/');
@@ -72,10 +45,9 @@ test('double confirmation stores one main completion, advances to push, and reco
   await expect(page.getByText('累计主训练 1 次')).toBeVisible();
   await expect(page.getByRole('region', { name: '训练记录' }).getByRole('listitem')).toHaveCount(1);
 
-  const recoverySnapshot = composeWorkout(workoutPlanV6.auxiliary[0], workoutPlanV6);
-  await seedActiveDraft(page, recoverySnapshot);
-  await page.goto('/workout');
-  await expect(page.getByRole('heading', { name: '俯卧交替抬手抬腿' })).toBeVisible();
+  await page.getByRole('link', { name: '计划' }).click();
+  await page.getByRole('button', { name: '开始恢复训练' }).click();
+  await expect(page.getByRole('heading', { name: '背部与肩部泡沫轴放松' })).toBeVisible();
   await moveToCompletion(page);
   await page.getByRole('button', { name: '确认完成' }).click();
   await expect(page.getByText('已记录 1 次恢复训练')).toBeVisible();

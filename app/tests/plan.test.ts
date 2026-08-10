@@ -111,6 +111,27 @@ describe('workoutPlanV6', () => {
     expect(workoutPlanV6.exercises.every((exercise) => exercise.commonMistakes.length >= 1)).toBe(true);
   });
 
+  it('keeps the upright-row safety boundary inside the three visible cues', () => {
+    const uprightRow = workoutPlanV6.exercises.find(({ id }) => id === 'cable-upright-row');
+
+    expect(uprightRow?.cues).toEqual([
+      '使用轻重量，肘部不高于肩。',
+      '全程保持无痛，不用耸肩或借力。',
+      '出现刺痛、卡顿或不适加重时立即停止，并寻求专业评估。'
+    ]);
+    expect(uprightRow?.cues).toHaveLength(3);
+  });
+
+  it('aligns recovery with Wednesday foam rolling followed by the three stretches', () => {
+    expect(workoutPlanV6.auxiliary.find(({ id }) => id === 'recovery')?.steps.map(({ exerciseId }) => exerciseId))
+      .toEqual([
+        'foam-roll-back-shoulder',
+        'doorway-chest-stretch',
+        'lat-stretch',
+        'thoracic-rotation'
+      ]);
+  });
+
   it('composes only the selected template steps without sharing mutable snapshots', () => {
     const snapshot = composeWorkout(workoutPlanV6.mainSequence[0], workoutPlanV6);
 

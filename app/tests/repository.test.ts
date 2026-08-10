@@ -2,14 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
 import { resolveNextWorkout } from '../src/domain/resolveNextWorkout';
 import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
-import type {
-  AppMeta,
-  ExercisePerformance,
-  UserSettings,
-  WorkoutDraft,
-  WorkoutRecord,
-  WorkoutSnapshot
-} from '../src/domain/types';
+import type { ExercisePerformance, WorkoutSnapshot } from '../src/domain/types';
+import {
+  legacyDraftSnapshot,
+  legacyRecordSnapshot,
+  legacyVersionOneFixture,
+  seedVersionOneDatabase
+} from './helpers/legacy-v1-database';
 
 const databaseNames: string[] = [];
 
@@ -30,58 +29,9 @@ const repositoryForTest = async () => {
   return createWorkoutRepository(name);
 };
 
-const seedVersionOneDatabase = async (
-  name: string,
-  meta: AppMeta,
-  draft: WorkoutDraft,
-  record: WorkoutRecord
-): Promise<void> => {
-  await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open(name, 1);
-    request.addEventListener('upgradeneeded', () => {
-      const database = request.result;
-      database.createObjectStore('meta', { keyPath: 'id' });
-      database.createObjectStore('settings', { keyPath: 'id' });
-      database.createObjectStore('drafts');
-      const records = database.createObjectStore('records', { keyPath: 'id' });
-      records.createIndex('by-completedAt', 'completedAt');
-      records.createIndex('by-status', 'status');
+const legsSnapshot = (): WorkoutSnapshot => legacyDraftSnapshot();
 
-      const transaction = request.transaction;
-      if (!transaction) throw new Error('MISSING_UPGRADE_TRANSACTION');
-      transaction.objectStore('meta').put(meta);
-      transaction.objectStore('settings').put({
-        id: 'singleton',
-        installHelpDismissed: false,
-        lastBackupAt: null,
-        storagePersisted: null
-      } satisfies UserSettings);
-      transaction.objectStore('drafts').put(draft, 'active');
-      transaction.objectStore('records').put(record);
-    });
-    request.addEventListener('success', () => {
-      request.result.close();
-      resolve();
-    });
-    request.addEventListener('error', () => reject(request.error));
-  });
-};
-
-const legsSnapshot = (): WorkoutSnapshot => ({
-  templateId: 'legs-core',
-  title: '腿 + 核心',
-  category: 'main',
-  planVersion: '2026-08-06-v5',
-  steps: []
-});
-
-const pullSnapshot = (): WorkoutSnapshot => ({
-  templateId: 'pull-posture',
-  title: '拉 + 体态',
-  category: 'main',
-  planVersion: '2026-08-06-v5',
-  steps: []
-});
+const pullSnapshot = (): WorkoutSnapshot => legacyRecordSnapshot();
 
 const blankPerformance = (): ExercisePerformance => ({
   exerciseId: 'bodyweight-squat',
@@ -112,30 +62,16 @@ describe('WorkoutRepository', () => {
   it('updates only metadata when opening a v1 database with persisted v5 snapshots', async () => {
     const name = `workout-repository-test-${crypto.randomUUID()}`;
     databaseNames.push(name);
-    const legacyDraft: WorkoutDraft = {
-      id: 'legacy-draft',
-      snapshot: legsSnapshot(),
-      startedAt: '2026-08-07T08:00:00.000Z',
-      currentStepIndex: 2,
-      updatedAt: '2026-08-07T08:05:00.000Z'
-    };
-    const legacyRecord: WorkoutRecord = {
-      id: 'legacy-record',
-      snapshot: pullSnapshot(),
-      startedAt: '2026-08-06T08:00:00.000Z',
-      completedAt: '2026-08-06T09:00:00.000Z',
-      updatedAt: '2026-08-06T09:00:00.000Z',
-      status: 'completed',
-      performances: [],
-      note: null
-    };
-    const legacyMeta: AppMeta = {
-      id: 'singleton',
-      schemaVersion: 1,
-      planVersion: '2026-08-06-v5',
-      installedAt: '2026-08-06T00:00:00.000Z'
-    };
-    await seedVersionOneDatabase(name, legacyMeta, legacyDraft, legacyRecord);
+    const { meta: legacyMeta, draft: legacyDraft, record: legacyRecord } = legacyVersionOneFixture();
+
+    expect(legacyDraft.snapshot.steps).toHaveLength(2);
+    expect(legacyDraft.currentStepIndex).toBeGreaterThanOrEqual(0);
+    expect(legacyDraft.currentStepIndex).toBeLessThan(legacyDraft.snapshot.steps.length);
+    expect(new Set(legacyDraft.snapshot.steps.map(({ imagePath }) => imagePath)).size).toBe(2);
+    expect(legacyRecord.snapshot.steps).toHaveLength(2);
+    expect(new Set(legacyRecord.snapshot.steps.map(({ imagePath }) => imagePath)).size).toBe(2);
+
+    await seedVersionOneDatabase(name, { meta: legacyMeta, draft: legacyDraft, record: legacyRecord });
     const draftBefore = structuredClone(legacyDraft);
     const recordBefore = structuredClone(legacyRecord);
 

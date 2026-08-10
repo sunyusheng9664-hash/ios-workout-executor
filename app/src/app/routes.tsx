@@ -20,7 +20,7 @@ export function AppRoutes({ repository, now, pwaController = defaultPwaControlle
     <Routes>
       <Route element={<AppShell repository={repository} pwaController={pwaController} />}>
         <Route path="/" element={<TodayPage repository={repository} now={now} pwaController={pwaController} />} />
-        <Route path="/plan" element={<PlanPage />} />
+        <Route path="/plan" element={<PlanPage repository={repository} now={now} />} />
         <Route path="/history" element={<HistoryPage repository={repository} />} />
       </Route>
       <Route path="/workout" element={<WorkoutSessionPage repository={repository} now={now} />} />

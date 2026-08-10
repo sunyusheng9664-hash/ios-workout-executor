@@ -262,11 +262,11 @@
 
   Expected: exit code `0`.
 
-- [ ] **Step 3: Check no stale source-of-truth language remains.**
+- [ ] **Step 3: Check no stale source-of-truth headings remain.**
 
-  Run: `rg -n "统一热身|腿 \+ 核心$|胸 \+ 肩 \+ 三头$|背 \+ 二头 \+ 体态改善$|全身综合训练$" 一周训练计划.md legacy/health-platform-prototype/content/一周训练计划.md`
+  Run: `rg -n "^## 每次训练前的统一热身$|^## 周一：腿 \+ 核心$|^## 周二：胸 \+ 肩 \+ 三头$|^## 周四：背 \+ 二头 \+ 体态改善$|^## 周五：全身综合训练$" 一周训练计划.md legacy/health-platform-prototype/content/一周训练计划.md`
 
-  Expected: no matches for old plan headings or the old global-warmup rule.
+  Expected: no matches. The required sentence `每套训练包含自己的准备动作，不再使用统一热身。` is current v6 copy and must remain.
 
 - [ ] **Step 4: Commit the paired plan documents.**
 

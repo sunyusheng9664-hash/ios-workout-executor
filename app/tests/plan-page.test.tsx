@@ -27,6 +27,32 @@ describe('PlanPage', () => {
 });
 
 describe('ExerciseDetailPage', () => {
+  it('shows plan 3 incline press with its approved image', () => {
+    render(
+      <MemoryRouter initialEntries={['/plan/exercises/incline-machine-chest-press?templateId=plan-3&stepId=plan-3-incline-machine-chest-press']}>
+        <Routes>
+          <Route path="/plan/exercises/:exerciseId" element={<ExerciseDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('img', { name: '上斜器械推胸动作示意图' }))
+      .toHaveAttribute('src', '/exercises/incline-machine-chest-press.webp');
+  });
+
+  it('shows plan 2 triceps pushdown with its approved image', () => {
+    render(
+      <MemoryRouter initialEntries={['/plan/exercises/cable-triceps-pushdown?templateId=plan-2&stepId=plan-2-cable-triceps-pushdown']}>
+        <Routes>
+          <Route path="/plan/exercises/:exerciseId" element={<ExerciseDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('img', { name: '绳索下压动作示意图' }))
+      .toHaveAttribute('src', '/exercises/cable-triceps-pushdown.webp');
+  });
+
   it('shows the approved image, prescription, cues, and collapsed mistakes', () => {
     render(
       <MemoryRouter>

@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { workoutPlanV5 } from '../../domain/workoutPlanV5';
+import { workoutPlanV6 } from '../../domain/workoutPlanV6';
 import type { WorkoutStep } from '../../domain/types';
 
 interface ExerciseDetailPageProps {
@@ -9,8 +9,7 @@ interface ExerciseDetailPageProps {
 }
 
 const templateSteps = (templateId: string | undefined): WorkoutStep[] => {
-  if (templateId === 'common-warmup') return workoutPlanV5.warmup;
-  const template = [...workoutPlanV5.mainSequence, ...workoutPlanV5.auxiliary]
+  const template = [...workoutPlanV6.mainSequence, ...workoutPlanV6.auxiliary]
     .find((item) => item.id === templateId);
   return template?.steps ?? [];
 };
@@ -21,9 +20,9 @@ export function ExerciseDetailPage({ exerciseId, templateId, stepId }: ExerciseD
   const id = exerciseId ?? params.exerciseId;
   const contextTemplateId = templateId ?? searchParams.get('templateId') ?? undefined;
   const contextStepId = stepId ?? searchParams.get('stepId') ?? undefined;
-  const exercise = workoutPlanV5.exercises.find((item) => item.id === id);
+  const exercise = workoutPlanV6.exercises.find((item) => item.id === id);
   const step = templateSteps(contextTemplateId).find((item) => item.id === contextStepId);
-  const sourceExercise = workoutPlanV5.exercises.find((item) => item.id === step?.exerciseId);
+  const sourceExercise = workoutPlanV6.exercises.find((item) => item.id === step?.exerciseId);
   const isDirectStep = sourceExercise?.id === exercise?.id;
   const isNamedAlternative = sourceExercise?.alternativeExerciseId === exercise?.id;
 
@@ -37,7 +36,7 @@ export function ExerciseDetailPage({ exerciseId, templateId, stepId }: ExerciseD
   }
 
   const alternative = exercise.alternativeExerciseId
-    ? workoutPlanV5.exercises.find((item) => item.id === exercise.alternativeExerciseId)
+    ? workoutPlanV6.exercises.find((item) => item.id === exercise.alternativeExerciseId)
     : null;
 
   return (

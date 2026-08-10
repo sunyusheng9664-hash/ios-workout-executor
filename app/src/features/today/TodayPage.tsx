@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useNavigate } from 'react-router-dom';
 import { composeWorkout } from '../../domain/composeWorkout';
 import { resolveNextWorkout } from '../../domain/resolveNextWorkout';
-import { workoutPlanV5 } from '../../domain/workoutPlanV5';
+import { workoutPlanV6 } from '../../domain/workoutPlanV6';
 import type { WorkoutDraft, WorkoutRecord, WorkoutRepository } from '../../domain/types';
 import { pwaController as defaultPwaController, type PwaController } from '../../pwa/registerServiceWorker';
 
@@ -53,11 +53,15 @@ export function TodayPage({ repository, now = () => new Date(), pwaController = 
   useEffect(load, [load, loadAttempt]);
 
   const resolution = useMemo(
-    () => records === null ? null : resolveNextWorkout(workoutPlanV5, records, draft),
+    () => records === null ? null : resolveNextWorkout(workoutPlanV6, records, draft),
     [draft, records]
   );
   const preview = useMemo(
-    () => resolution ? composeWorkout(resolution.template, workoutPlanV5) : null,
+    () => {
+      if (!resolution) return null;
+      if (resolution.mode === 'resume') return resolution.draft?.snapshot ?? null;
+      return composeWorkout(resolution.template, workoutPlanV6);
+    },
     [resolution]
   );
   const lastWorkout = records?.find((record) => record.status === 'completed') ?? null;
@@ -161,13 +165,12 @@ export function TodayPage({ repository, now = () => new Date(), pwaController = 
         </div>
         <ol className="exercise-list preview-list">
           {preview.steps.map((step, index) => (
-            <li key={step.stepId} className={index < workoutPlanV5.warmup.length ? 'warmup-row' : undefined}>
+            <li key={step.stepId}>
               <span className="step-number">{index + 1}</span>
               <div>
                 <strong>{step.exerciseName}</strong>
                 <span>{step.prescription.sets} 组 × {step.prescription.target}</span>
               </div>
-              {index === 0 && <small>热身开始</small>}
             </li>
           ))}
         </ol>

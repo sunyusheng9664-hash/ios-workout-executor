@@ -330,11 +330,6 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-.warmup-row .step-number {
-  background: var(--color-accent-soft);
-  color: var(--color-accent-dark);
-}
-
 .primary-button,
 .secondary-button,
 .text-button,

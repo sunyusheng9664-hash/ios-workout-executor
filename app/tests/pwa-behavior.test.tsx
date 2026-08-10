@@ -282,7 +282,7 @@ describe('offline and safe update state', () => {
     await user.click(blockedStart!);
 
     await expect(repository.getActiveDraft()).resolves.toBeNull();
-    expect(screen.getByRole('heading', { name: '腿 + 核心' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '计划 3：腿 + 核心 + 胸肩手臂' })).toBeInTheDocument();
     expect(harness.reloadPage).not.toHaveBeenCalled();
   });
 
@@ -386,7 +386,7 @@ describe('offline and safe update state', () => {
     expect(resume).toBeEnabled();
     await user.click(resume);
 
-    expect(await screen.findByRole('heading', { name: '泡沫轴放松目标区域' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '腿部泡沫轴放松' })).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.not.toBeNull();
     expect(harness.reloadPage).not.toHaveBeenCalled();
   });

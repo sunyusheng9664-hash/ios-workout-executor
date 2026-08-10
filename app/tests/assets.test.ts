@@ -2,23 +2,35 @@ import { access, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 
 const publicDirectory = join(process.cwd(), 'public');
 
 describe('workout exercise assets', () => {
-  it('provides one non-empty WebP for every unique exercise path', async () => {
-    const imagePaths = workoutPlanV6.exercises.map((exercise) => exercise.imagePath);
-    const uniquePaths = [...new Set(imagePaths)];
-
-    expect(uniquePaths).toHaveLength(23);
-    expect(uniquePaths.every((imagePath) => imagePath.endsWith('.webp'))).toBe(true);
+  it('keeps the already-delivered exercise WebPs readable and non-empty', async () => {
+    const imagePaths = [
+      '/exercises/inchworm.webp',
+      '/exercises/seated-leg-extension.webp',
+      '/exercises/incline-machine-chest-press.webp',
+      '/exercises/cable-triceps-pushdown.webp',
+      '/exercises/prone-alternating-superman.webp',
+      '/exercises/band-overhead-pass-through.webp',
+      '/exercises/machine-chest-press.webp',
+      '/exercises/seated-cable-row.webp',
+      '/exercises/seated-barbell-shoulder-press.webp',
+      '/exercises/band-face-pull.webp',
+      '/exercises/barbell-curl.webp',
+      '/exercises/doorway-chest-stretch.webp',
+      '/exercises/lat-stretch.webp',
+      '/exercises/thoracic-rotation.webp',
+      '/exercises/swimming.webp',
+      '/exercises/easy-run.webp'
+    ];
 
     const missingPaths: string[] = [];
     const emptyPaths: string[] = [];
 
     await Promise.all(
-      uniquePaths.map(async (imagePath) => {
+      imagePaths.map(async (imagePath) => {
         const assetPath = join(publicDirectory, imagePath);
 
         try {

@@ -64,8 +64,8 @@ describe('HistoryPage', () => {
 
     expect(await screen.findByText('2/4')).toBeInTheDocument();
     expect(screen.getByText('累计主训练 3 次')).toBeInTheDocument();
-    const newest = screen.getByText('背 + 二头 + 体态改善');
-    const older = screen.getByText('腿 + 核心');
+    const newest = screen.getByText('计划 4：背部强化 + 后链补足');
+    const older = screen.getByText('计划 3：腿 + 核心 + 胸肩手臂');
     expect(newest.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('已撤销')).toBeInTheDocument();
     expect(screen.queryByText(/重量趋势/)).not.toBeInTheDocument();
@@ -352,14 +352,14 @@ describe('HistoryPage', () => {
 
     const view = render(<HistoryPage repository={pendingRepository} />);
     view.rerender(<HistoryPage repository={currentRepository} />);
-    expect(await screen.findByText('腿 + 核心')).toBeInTheDocument();
+    expect(await screen.findByText('计划 3：腿 + 核心 + 胸肩手臂')).toBeInTheDocument();
 
     await act(async () => {
       resolveRecords([record('783a63b9-a592-439e-8ecf-6eea3f123001', workoutPlanV6.mainSequence[1], '2026-08-07T08:00:00.000Z')]);
       resolveSettings(settings);
     });
 
-    expect(screen.getByText('腿 + 核心')).toBeInTheDocument();
-    expect(screen.queryByText('胸 + 肩 + 三头')).not.toBeInTheDocument();
+    expect(screen.getByText('计划 3：腿 + 核心 + 胸肩手臂')).toBeInTheDocument();
+    expect(screen.queryByText('计划 2：胸 + 背 + 肩')).not.toBeInTheDocument();
   });
 });

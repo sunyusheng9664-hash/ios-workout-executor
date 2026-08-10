@@ -68,18 +68,18 @@ const openCompletion = async (repository: WorkoutRepository, snapshot = compactM
 };
 
 describe('guided workout session', () => {
-  it('starts durably at the first warmup before showing the session', async () => {
+  it('starts durably at the first self-contained preparation action before showing the session', async () => {
     const repository = await repositoryForTest();
     const user = userEvent.setup();
     renderApp(repository);
 
     await user.click(await screen.findByRole('button', { name: '开始本次训练' }));
 
-    expect(await screen.findByRole('heading', { name: '泡沫轴放松目标区域' })).toBeInTheDocument();
-    expect(screen.getByText('动作 1 / 8')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '腿部泡沫轴放松' })).toBeInTheDocument();
+    expect(screen.getByText('动作 1 / 7')).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.toMatchObject({
       currentStepIndex: 0,
-      snapshot: { templateId: 'legs-core' }
+      snapshot: { templateId: 'plan-3' }
     });
   });
 
@@ -88,14 +88,14 @@ describe('guided workout session', () => {
     await repository.startDraft(mainSnapshot(), NOW.toISOString());
     const user = userEvent.setup();
     renderApp(repository, '/workout');
-    await screen.findByRole('heading', { name: '泡沫轴放松目标区域' });
+    await screen.findByRole('heading', { name: '腿部泡沫轴放松' });
 
     await user.click(screen.getByRole('button', { name: '下一项' }));
-    expect(await screen.findByRole('heading', { name: '弹力带过顶绕环' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '仰卧屈膝药球过顶下放' })).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.toMatchObject({ currentStepIndex: 1 });
 
     await user.click(screen.getByRole('button', { name: '上一项' }));
-    expect(await screen.findByRole('heading', { name: '泡沫轴放松目标区域' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '腿部泡沫轴放松' })).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.toMatchObject({ currentStepIndex: 0 });
   });
 
@@ -110,14 +110,14 @@ describe('guided workout session', () => {
 
     renderApp(repository, '/workout');
     expect(await screen.findByRole('heading', { name: '毛毛虫爬' })).toBeInTheDocument();
-    expect(screen.getByText('动作 3 / 8')).toBeInTheDocument();
+    expect(screen.getByText('动作 3 / 7')).toBeInTheDocument();
   });
 
   it('finishes an in-flight index write even if the page unmounts', async () => {
     const repository = await repositoryForTest();
     await repository.startDraft(mainSnapshot(), NOW.toISOString());
     const view = renderApp(repository, '/workout');
-    await screen.findByRole('heading', { name: '泡沫轴放松目标区域' });
+    await screen.findByRole('heading', { name: '腿部泡沫轴放松' });
 
     fireEvent.click(screen.getByRole('button', { name: '下一项' }));
     view.unmount();
@@ -140,7 +140,7 @@ describe('guided workout session', () => {
     };
     const user = userEvent.setup();
     renderApp(delayedRepository, '/workout');
-    await screen.findByRole('heading', { name: '坐姿腿屈伸' });
+    await screen.findByRole('heading', { name: '上斜器械推胸' });
 
     await user.click(screen.getByRole('button', { name: '退出训练' }));
     expect(screen.queryByRole('navigation', { name: '主要导航' })).not.toBeInTheDocument();
@@ -162,12 +162,12 @@ describe('guided workout session', () => {
     };
     const user = userEvent.setup();
     renderApp(failingRepository, '/workout');
-    await screen.findByRole('heading', { name: '徒手深蹲' });
+    await screen.findByRole('heading', { name: '坐姿腿屈伸' });
 
     await user.click(screen.getByRole('button', { name: '退出训练' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('训练进度保存失败，请重试。');
-    expect(screen.getByRole('heading', { name: '徒手深蹲' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '坐姿腿屈伸' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '主要导航' })).not.toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.not.toBeNull();
   });
@@ -184,7 +184,7 @@ describe('guided workout session', () => {
       }
     };
     renderApp(delayedRepository, '/workout');
-    await screen.findByRole('heading', { name: '徒手深蹲' });
+    await screen.findByRole('heading', { name: '坐姿腿屈伸' });
 
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: '下一项' }));
@@ -192,7 +192,7 @@ describe('guided workout session', () => {
     });
     writeGate.resolve();
 
-    expect(await screen.findByRole('heading', { name: '坐姿腿屈伸' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '上斜器械推胸' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '主要导航' })).not.toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.toMatchObject({ currentStepIndex: 1 });
   });
@@ -204,7 +204,7 @@ describe('guided workout session', () => {
 
     renderApp(repository, '/workout');
 
-    expect(await screen.findByRole('heading', { name: '坐姿腿屈伸' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '上斜器械推胸' })).toBeInTheDocument();
     expect(screen.getByText('动作 2 / 2')).toBeInTheDocument();
     await expect.poll(async () => (await repository.getActiveDraft())?.currentStepIndex).toBe(1);
   });
@@ -225,7 +225,7 @@ describe('guided workout session', () => {
     expect(screen.getByText('确认清除这个异常草稿？')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '确认清除' }));
 
-    expect(await screen.findByRole('heading', { name: '胸 + 肩 + 三头' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '计划 2：胸 + 背 + 肩' })).toBeInTheDocument();
     await expect(repository.getActiveDraft()).resolves.toBeNull();
     expect(await repository.getRecords()).toEqual([expect.objectContaining({ id: completed.id, status: 'completed' })]);
     await expect(repository.getSettings()).resolves.toMatchObject({ installHelpDismissed: true });
@@ -238,9 +238,9 @@ describe('guided workout session', () => {
     const user = userEvent.setup();
     renderApp(repository, '/workout');
 
-    await screen.findByRole('heading', { name: '徒手深蹲' });
+    await screen.findByRole('heading', { name: '坐姿腿屈伸' });
     await user.click(screen.getByRole('button', { name: '下一项' }));
-    expect(await screen.findByRole('heading', { name: '坐姿腿屈伸' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '上斜器械推胸' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '填写完成记录' }));
 
     expect(await screen.findByRole('heading', { name: '完成本次训练' })).toBeInTheDocument();
@@ -264,13 +264,13 @@ describe('guided workout session', () => {
     const repository = await repositoryForTest();
     const user = await openCompletion(repository);
 
-    await user.type(screen.getByRole('textbox', { name: '徒手深蹲偏差' }), '  左膝不适，少做 2 次  ');
+    await user.type(screen.getByRole('textbox', { name: '坐姿腿屈伸偏差' }), '  左膝不适，少做 2 次  ');
     await user.click(screen.getByRole('button', { name: '确认完成' }));
 
     await screen.findByText('累计完成 1 次主训练');
     const [record] = await repository.getRecords();
     expect(record.performances).toEqual([{
-      exerciseId: 'bodyweight-squat',
+      exerciseId: 'seated-leg-extension',
       orderIndex: 0,
       load: null,
       loadUnit: null,
@@ -283,14 +283,14 @@ describe('guided workout session', () => {
     const repository = await repositoryForTest();
     const user = await openCompletion(repository);
 
-    await user.type(screen.getByRole('spinbutton', { name: '徒手深蹲负重（kg）' }), '20');
-    await user.type(screen.getByRole('textbox', { name: '徒手深蹲实际次数或时长' }), ' 11 次 ');
+    await user.type(screen.getByRole('spinbutton', { name: '坐姿腿屈伸负重（kg）' }), '20');
+    await user.type(screen.getByRole('textbox', { name: '坐姿腿屈伸实际次数或时长' }), ' 11 次 ');
     await user.click(screen.getByRole('button', { name: '确认完成' }));
 
     await screen.findByText('累计完成 1 次主训练');
     const [record] = await repository.getRecords();
     expect(record.performances).toEqual([{
-      exerciseId: 'bodyweight-squat',
+      exerciseId: 'seated-leg-extension',
       orderIndex: 0,
       load: 20,
       loadUnit: 'kg',
@@ -345,7 +345,7 @@ describe('guided workout session', () => {
     const repository = await repositoryForTest();
     const previous = await repository.startDraft(compactMainSnapshot(1), '2026-08-06T07:00:00.000Z');
     await repository.completeDraft(previous.id, [{
-      exerciseId: 'bodyweight-squat',
+      exerciseId: 'seated-leg-extension',
       orderIndex: 0,
       load: 16,
       loadUnit: 'kg',
@@ -365,7 +365,7 @@ describe('guided workout session', () => {
     const repository = await repositoryForTest();
     const previous = await repository.startDraft(compactMainSnapshot(1), '2026-08-06T07:00:00.000Z');
     await repository.completeDraft(previous.id, [{
-      exerciseId: 'bodyweight-squat',
+      exerciseId: 'seated-leg-extension',
       orderIndex: 0,
       load: null,
       loadUnit: null,
@@ -375,7 +375,7 @@ describe('guided workout session', () => {
     await repository.startDraft(compactMainSnapshot(1), NOW.toISOString());
 
     renderApp(repository, '/workout');
-    await screen.findByRole('heading', { name: '徒手深蹲' });
+    await screen.findByRole('heading', { name: '坐姿腿屈伸' });
 
     expect(screen.queryByRole('region', { name: '上次明确记录' })).not.toBeInTheDocument();
   });
@@ -393,7 +393,7 @@ describe('completion sequence and same-day undo', () => {
     await screen.findByText('已记录 1 次恢复训练');
     await user.click(screen.getByRole('link', { name: '返回今日' }));
 
-    expect(await screen.findByRole('heading', { name: '胸 + 肩 + 三头' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '计划 2：胸 + 背 + 肩' })).toBeInTheDocument();
   });
 
   it('same-day confirmation undo restores the previous next workout', async () => {
@@ -403,12 +403,12 @@ describe('completion sequence and same-day undo', () => {
     const user = userEvent.setup();
     renderApp(repository);
 
-    expect(await screen.findByRole('heading', { name: '胸 + 肩 + 三头' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '计划 2：胸 + 背 + 肩' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '撤销刚才完成' }));
     expect(screen.getByText('确认撤销这次完成记录？')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '确认撤销' }));
 
-    expect(await screen.findByRole('heading', { name: '腿 + 核心' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '计划 3：腿 + 核心 + 胸肩手臂' })).toBeInTheDocument();
     expect((await repository.getRecords())[0].status).toBe('undone');
     expect(screen.queryByRole('button', { name: '撤销刚才完成' })).not.toBeInTheDocument();
   });
@@ -427,7 +427,7 @@ describe('completion sequence and same-day undo', () => {
     await repository.completeDraft(second.id, [], null, '2026-08-07T07:00:00.000Z');
     const user = userEvent.setup();
     renderApp(repository);
-    await screen.findByRole('heading', { name: '背 + 二头 + 体态改善' });
+    await screen.findByRole('heading', { name: '计划 4：背部强化 + 后链补足' });
     await user.click(screen.getByRole('button', { name: '撤销刚才完成' }));
     const confirm = screen.getByRole('button', { name: '确认撤销' });
 
@@ -436,7 +436,7 @@ describe('completion sequence and same-day undo', () => {
       fireEvent.click(confirm);
     });
 
-    expect(await screen.findByRole('heading', { name: '胸 + 肩 + 三头' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '计划 2：胸 + 背 + 肩' })).toBeInTheDocument();
     const records = await repository.getRecords();
     expect(records.find((record) => record.id === second.id)?.status).toBe('undone');
     expect(records.find((record) => record.id === first.id)?.status).toBe('completed');

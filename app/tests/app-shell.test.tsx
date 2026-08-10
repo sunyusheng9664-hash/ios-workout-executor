@@ -48,16 +48,16 @@ describe('AppShell routes', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('heading', { name: '腿 + 核心' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '计划 3：腿 + 核心 + 胸肩手臂' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '主要导航' })).not.toBeInTheDocument();
     workoutView.unmount();
 
     render(
-      <MemoryRouter initialEntries={['/plan/exercises/bodyweight-squat?templateId=legs-core&stepId=legs-core-bodyweight-squat']}>
+      <MemoryRouter initialEntries={['/plan/exercises/seated-leg-extension?templateId=plan-3&stepId=plan-3-seated-leg-extension']}>
         <AppRoutes repository={repository} />
       </MemoryRouter>
     );
-    expect(screen.getByRole('img', { name: '徒手深蹲动作示意图' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '坐姿腿屈伸动作示意图' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '主要导航' })).not.toBeInTheDocument();
   });
 

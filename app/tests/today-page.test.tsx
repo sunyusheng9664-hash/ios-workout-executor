@@ -6,7 +6,7 @@ import { TodayPage } from '../src/features/today/TodayPage';
 import { composeWorkout } from '../src/domain/composeWorkout';
 import { workoutPlanV6 } from '../src/domain/workoutPlanV6';
 import { createWorkoutRepository } from '../src/data/workoutRepository';
-import type { WorkoutDraft, WorkoutRepository } from '../src/domain/types';
+import type { WorkoutDraft, WorkoutRepository, WorkoutSnapshot } from '../src/domain/types';
 
 const databaseNames: string[] = [];
 
@@ -31,20 +31,37 @@ const renderPage = async (repository: Awaited<ReturnType<typeof repositoryForTes
       <TodayPage repository={repository} now={() => new Date('2026-08-07T08:00:00.000Z')} />
     </MemoryRouter>
   );
-  await screen.findByRole('heading', { name: '腿 + 核心' });
+  await screen.findByRole('heading', { name: '计划 3：腿 + 核心 + 胸肩手臂' });
+};
+
+const legacySnapshot: WorkoutSnapshot = {
+  templateId: 'legs-core',
+  title: '腿 + 核心',
+  category: 'main',
+  planVersion: '2026-08-06-v5',
+  steps: [{
+    stepId: 'legs-core-bodyweight-squat',
+    exerciseId: 'bodyweight-squat',
+    exerciseName: '徒手深蹲',
+    imagePath: '/exercises/bodyweight-squat.webp',
+    prescription: { sets: 4, target: '10–12 次' },
+    cues: ['膝盖朝脚尖方向'],
+    commonMistakes: ['膝盖内扣']
+  }]
 };
 
 describe('TodayPage', () => {
-  it('shows the first main workout with warmups before formal actions', async () => {
+  it('shows plan 3 as one self-contained sequence without a shared-warmup badge', async () => {
     const repository = await repositoryForTest();
 
     await renderPage(repository);
 
     expect(within(screen.getByRole('region', { name: '上次训练' })).getByText('还没有完成记录')).toBeInTheDocument();
     const preview = screen.getByRole('region', { name: '本次训练内容' });
-    const warmup = within(preview).getByText('泡沫轴放松目标区域');
-    const formal = within(preview).getByText('徒手深蹲');
-    expect(warmup.compareDocumentPosition(formal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const preparatory = within(preview).getByText('腿部泡沫轴放松');
+    const formal = within(preview).getByText('坐姿腿屈伸');
+    expect(preparatory.compareDocumentPosition(formal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(preview).queryByText('热身开始')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '开始本次训练' })).toBeInTheDocument();
   });
 
@@ -54,6 +71,23 @@ describe('TodayPage', () => {
 
     await renderPage(repository);
 
+    expect(screen.getByRole('button', { name: '继续训练' })).toBeInTheDocument();
+  });
+
+  it('previews a persisted legacy draft from its immutable snapshot', async () => {
+    const repository = await repositoryForTest();
+    await repository.startDraft(legacySnapshot, '2026-08-07T07:00:00.000Z');
+
+    render(
+      <MemoryRouter>
+        <TodayPage repository={repository} now={() => new Date('2026-08-07T08:00:00.000Z')} />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('heading', { name: '腿 + 核心' })).toBeInTheDocument();
+    const preview = screen.getByRole('region', { name: '本次训练内容' });
+    expect(within(preview).getByText('徒手深蹲')).toBeInTheDocument();
+    expect(within(preview).getByText('1 个动作')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '继续训练' })).toBeInTheDocument();
   });
 
@@ -71,8 +105,8 @@ describe('TodayPage', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('heading', { name: '胸 + 肩 + 三头' })).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: '上次训练' })).getByText('腿 + 核心')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '计划 2：胸 + 背 + 肩' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: '上次训练' })).getByText('计划 3：腿 + 核心 + 胸肩手臂')).toBeInTheDocument();
   });
 
   it('counts only completed main workouts in the current local week', async () => {

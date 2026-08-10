@@ -203,6 +203,25 @@ describe('WorkoutRepository', () => {
     ).rejects.toThrow('BACKFILL_IN_FUTURE');
   });
 
+  it('rejects backfill timestamps that are not canonical UTC ISO strings', async () => {
+    const repository = await repositoryForTest();
+
+    await expect(
+      repository.createBackfill(legsSnapshot(), '2026-08-08T20:00:00+08:00', '2026-08-10T08:00:00.000Z', null)
+    ).rejects.toThrow('INVALID_BACKFILL_TIME');
+    await expect(
+      repository.createBackfill(legsSnapshot(), '2026-08-08T12:00:00.000Z', '2026-08-10T16:00:00+08:00', null)
+    ).rejects.toThrow('INVALID_BACKFILL_TIME');
+  });
+
+  it('rejects a backfill timestamp with a normalized invalid calendar date', async () => {
+    const repository = await repositoryForTest();
+
+    await expect(
+      repository.createBackfill(legsSnapshot(), '2026-02-30T12:00:00.000Z', '2026-08-10T08:00:00.000Z', null)
+    ).rejects.toThrow('INVALID_BACKFILL_TIME');
+  });
+
   it('deletes a backfilled record', async () => {
     const repository = await repositoryForTest();
     const backfill = await repository.createBackfill(

@@ -16,7 +16,11 @@ const normalizeRecord = (record: WorkoutRecord): WorkoutRecord => ({
   entryMethod: record.entryMethod ?? 'live'
 });
 
-const isValidIsoTime = (value: string): boolean => !Number.isNaN(Date.parse(value));
+const isValidIsoTime = (value: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString() === value;
+};
 
 const sameLocalCalendarDate = (left: string, right: string): boolean => {
   const leftDate = new Date(left);

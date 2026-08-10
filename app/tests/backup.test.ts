@@ -57,7 +57,8 @@ const record = (id: string, updatedAt: string, title = '腿 + 核心'): WorkoutR
   updatedAt,
   status: 'completed',
   performances: [],
-  note: null
+  note: null,
+  entryMethod: 'live'
 });
 
 const draft = (id: string, updatedAt: string, title = '腿 + 核心'): WorkoutDraft => ({
@@ -124,6 +125,34 @@ describe('backupService', () => {
     expect(() => parseBackup(JSON.stringify(envelope({ exportedAt: '2026-08-07T10:00:00+08:00' })))).toThrow(
       'INVALID_BACKUP'
     );
+  });
+
+  it('defaults records without an entry method to live when parsing a legacy backup', () => {
+    const id = 'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60';
+    const legacyRecord = { ...record(id, '2026-08-07T01:00:00.000Z') } as Record<string, unknown>;
+    delete legacyRecord.entryMethod;
+
+    expect(parseBackup(JSON.stringify({ ...envelope(), records: [legacyRecord] }))).toEqual(
+      envelope({ records: [record(id, '2026-08-07T01:00:00.000Z')] })
+    );
+  });
+
+  it('round-trips a backfilled record entry method', () => {
+    const id = 'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60';
+    const backup = envelope({
+      records: [{ ...record(id, '2026-08-07T01:00:00.000Z'), entryMethod: 'backfill' }]
+    });
+
+    expect(parseBackup(JSON.stringify(backup))).toEqual(backup);
+  });
+
+  it('rejects a backup record with an unsupported entry method', () => {
+    const id = 'd6af0ff3-1a1c-4cc2-9b03-99dcc0995b60';
+
+    expect(() => parseBackup(JSON.stringify({
+      ...envelope(),
+      records: [{ ...record(id, '2026-08-07T01:00:00.000Z'), entryMethod: 'manual' }]
+    }))).toThrow('INVALID_BACKUP');
   });
 
   it('rejects empty and out-of-range active drafts before import can change real data', async () => {

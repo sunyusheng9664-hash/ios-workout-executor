@@ -68,6 +68,19 @@ const openCompletion = async (repository: WorkoutRepository, snapshot = compactM
 };
 
 describe('guided workout session', () => {
+  it('starts the manually selected plan 1 from today at its first saved step', async () => {
+    const repository = await repositoryForTest();
+    const user = userEvent.setup();
+
+    renderApp(repository);
+
+    await user.click(await screen.findByRole('button', { name: '切换本次计划' }));
+    await user.click(screen.getByRole('button', { name: '计划 1：肩部稳定 + 手臂基础' }));
+    await user.click(screen.getByRole('button', { name: '开始本次训练' }));
+
+    expect(await screen.findByRole('heading', { name: '背部与肩部泡沫轴放松' })).toBeVisible();
+  });
+
   it('shows the complete upright-row safety boundary during execution', async () => {
     const repository = await repositoryForTest();
     const planOne = composeWorkout(workoutPlanV6.mainSequence[3], workoutPlanV6);

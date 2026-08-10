@@ -33,6 +33,8 @@ export function TodayPage({ repository, now = () => new Date(), pwaController = 
   const [starting, setStarting] = useState(false);
   const [confirmingUndo, setConfirmingUndo] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [selectorOpen, setSelectorOpen] = useState(false);
   const undoingRef = useRef(false);
 
   const load = useCallback(() => {
@@ -56,13 +58,18 @@ export function TodayPage({ repository, now = () => new Date(), pwaController = 
     () => records === null ? null : resolveNextWorkout(workoutPlanV6, records, draft),
     [draft, records]
   );
+  const effectiveTemplate = useMemo(() => {
+    if (!resolution) return null;
+    if (resolution.mode === 'resume') return resolution.template;
+    return workoutPlanV6.mainSequence.find((template) => template.id === selectedTemplateId) ?? resolution.template;
+  }, [resolution, selectedTemplateId]);
   const preview = useMemo(
     () => {
-      if (!resolution) return null;
+      if (!resolution || !effectiveTemplate) return null;
       if (resolution.mode === 'resume') return resolution.draft?.snapshot ?? null;
-      return composeWorkout(resolution.template, workoutPlanV6);
+      return composeWorkout(effectiveTemplate, workoutPlanV6);
     },
-    [resolution]
+    [effectiveTemplate, resolution]
   );
   const lastWorkout = records?.find((record) => record.status === 'completed') ?? null;
   const latestRecord = records?.[0] ?? null;
@@ -80,12 +87,12 @@ export function TodayPage({ repository, now = () => new Date(), pwaController = 
   }).length ?? 0;
 
   const begin = async () => {
-    if (!resolution || !preview || starting) return;
+    if (!resolution || !preview || !effectiveTemplate || starting) return;
     if (resolution.mode === 'start' && pwaController.getSnapshot().updatePending) return;
     setStarting(true);
     setError(null);
     try {
-      if (resolution.mode === 'start') await repository.startDraft(preview, now().toISOString());
+      if (resolution.mode === 'start') await repository.startDraft(composeWorkout(effectiveTemplate, workoutPlanV6), now().toISOString());
       navigate('/workout');
     } catch {
       setError('无法开始训练，请重试。');
@@ -114,7 +121,7 @@ export function TodayPage({ repository, now = () => new Date(), pwaController = 
 
   if (records === null && !error) return <section className="page-status" aria-live="polite">正在读取今日训练…</section>;
 
-  if (!resolution || !preview) {
+  if (!resolution || !effectiveTemplate || !preview) {
     return (
       <section className="page-status">
         <p role="alert">{error ?? '暂时无法显示今日训练。'}</p>
@@ -127,8 +134,12 @@ export function TodayPage({ repository, now = () => new Date(), pwaController = 
     <div className="page-stack today-page">
       <section className="hero-card" aria-label="下次训练">
         <p className="eyebrow">下次训练</p>
-        <h2>{resolution.template.title}</h2>
-        <p className="muted-copy">按既定顺序继续，不需要临时挑动作。</p>
+        <h2>{effectiveTemplate.title}</h2>
+        <p className="muted-copy">
+          {selectedTemplateId && resolution.mode === 'start'
+            ? <><strong>已手动选择</strong>，可随时改回建议计划。</>
+            : '按既定顺序继续，不需要临时挑动作。'}
+        </p>
       </section>
 
       <section className="compact-card" aria-label="上次训练">
@@ -150,6 +161,49 @@ export function TodayPage({ repository, now = () => new Date(), pwaController = 
                 <button className="text-button" type="button" onClick={() => setConfirmingUndo(false)} disabled={undoing}>取消</button>
                 <button className="secondary-button" type="button" onClick={() => void undoLatest()} disabled={undoing}>{undoing ? '正在撤销…' : '确认撤销'}</button>
               </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {resolution.mode === 'start' && (
+        <section className="template-selector" aria-label="本次主训练选择">
+          <button
+            className="secondary-button"
+            type="button"
+            aria-expanded={selectorOpen}
+            aria-controls="main-workout-template-options"
+            onClick={() => setSelectorOpen((open) => !open)}
+          >
+            切换本次计划
+          </button>
+          {selectorOpen && (
+            <div className="template-selector-options" id="main-workout-template-options">
+              <button
+                className="template-option"
+                type="button"
+                aria-pressed={selectedTemplateId === null}
+                onClick={() => {
+                  setSelectedTemplateId(null);
+                  setSelectorOpen(false);
+                }}
+              >
+                使用建议计划
+              </button>
+              {workoutPlanV6.mainSequence.map((template) => (
+                <button
+                  className="template-option"
+                  type="button"
+                  key={template.id}
+                  aria-pressed={selectedTemplateId === template.id}
+                  onClick={() => {
+                    setSelectedTemplateId(template.id);
+                    setSelectorOpen(false);
+                  }}
+                >
+                  {template.title}
+                </button>
+              ))}
             </div>
           )}
         </section>

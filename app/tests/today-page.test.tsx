@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TodayPage } from '../src/features/today/TodayPage';
@@ -73,6 +73,28 @@ describe('TodayPage', () => {
     await renderPage(repository);
 
     expect(screen.getByRole('button', { name: '继续训练' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '切换本次计划' })).not.toBeInTheDocument();
+  });
+
+  it('lets the next main workout be manually selected before it is saved as a draft', async () => {
+    const user = userEvent.setup();
+    const repository = await repositoryForTest();
+
+    await renderPage(repository);
+
+    await user.click(screen.getByRole('button', { name: '切换本次计划' }));
+    await user.click(screen.getByRole('button', { name: '计划 1：肩部稳定 + 手臂基础' }));
+
+    expect(screen.getByText('已手动选择')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: '本次训练内容' })).getByText('绳索直立划船')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '开始本次训练' }));
+
+    await waitFor(async () => {
+      await expect(repository.getActiveDraft()).resolves.toMatchObject({
+        snapshot: { templateId: 'plan-1' }
+      });
+    });
   });
 
   it('previews a persisted legacy draft from its immutable snapshot', async () => {

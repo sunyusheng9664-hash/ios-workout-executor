@@ -51,8 +51,9 @@ describe('HistoryPage', () => {
     fireEvent.change(screen.getByLabelText('训练时间'), { target: { value: '18:30' } });
     await user.click(screen.getByRole('button', { name: '保存补记' }));
 
-    expect(await screen.findByText('计划 2：胸 + 背 + 肩')).toBeInTheDocument();
-    expect(screen.getByText('补记')).toBeInTheDocument();
+    const history = screen.getByRole('region', { name: '训练记录' });
+    expect(await within(history).findByText('计划 2：胸 + 背 + 肩')).toBeInTheDocument();
+    expect(within(history).getByText('补记')).toBeInTheDocument();
     await expect(repository.getRecords()).resolves.toEqual([
       expect.objectContaining({
         snapshot: expect.objectContaining({ templateId: 'plan-2' }),

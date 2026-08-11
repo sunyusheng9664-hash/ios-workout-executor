@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { backupFilename, createBackup, mergeBackup, parseBackup, previewImport } from '../../data/backupService';
+import {
+  getCloudSyncState,
+  pullAll,
+  pushAll,
+  sendLoginCode,
+  signOutCloud,
+  subscribeCloudSync,
+  verifyLoginCode
+} from '../../data/cloudSyncService';
 import { requestPersistentStorage } from '../../data/storageProtection';
 import type { BackupEnvelope, ImportPreview, UserSettings, WorkoutRepository } from '../../domain/types';
 
@@ -37,6 +46,155 @@ const storageLabel = (value: boolean | null) => value === true
   : value === false
     ? '浏览器未授予持久存储'
     : '持久存储状态未知';
+
+const formatInstant = (value: string): string => new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit'
+}).format(new Date(value));
+
+const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+function CloudSyncGroup({
+  repository,
+  working,
+  onChanged
+}: {
+  repository: WorkoutRepository;
+  working: boolean;
+  onChanged: () => void;
+}) {
+  const state = useSyncExternalStore(subscribeCloudSync, getCloudSyncState, getCloudSyncState);
+  const [email, setEmail] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  if (!state.enabled) {
+    return (
+      <section className="settings-group">
+        <h3>云同步</h3>
+        <p>未启用。部署时配置云环境后，训练记录会自动同步到云端并在设备间保持一致。</p>
+      </section>
+    );
+  }
+
+  const busyNow = busy || state.phase !== 'idle';
+
+  const sendCode = async () => {
+    if (busyNow || email.trim().length === 0) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await sendLoginCode(email.trim());
+      setCodeSent(true);
+    } catch (error) {
+      setFormError(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const login = async () => {
+    if (busyNow || code.trim().length === 0) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await verifyLoginCode(code.trim(), repository);
+      setCode('');
+      onChanged();
+    } catch (error) {
+      setFormError(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const syncNow = async () => {
+    if (busyNow) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await pushAll(repository);
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signOut = async () => {
+    if (busyNow) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await signOutCloud();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (state.user) {
+    return (
+      <section className="settings-group">
+        <h3>云同步</h3>
+        <p>已登录：{state.user.email}</p>
+        <p>{busyNow ? '正在同步…' : state.lastSyncAt ? `最后同步：${formatInstant(state.lastSyncAt)}` : '尚未同步到云端'}</p>
+        {state.lastError && <p className="inline-error" role="alert">上次同步失败：{state.lastError}</p>}
+        <button className="secondary-button" type="button" disabled={working || busyNow} onClick={() => void syncNow()}>
+          {busyNow ? '同步中…' : '立即同步到云端'}
+        </button>
+        <button className="text-button" type="button" disabled={working || busyNow} onClick={() => void signOut()}>退出登录</button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="settings-group">
+      <h3>云同步</h3>
+      <p>登录同一邮箱账号后，训练记录会保存在云端并在设备间同步。首次使用即注册。</p>
+      <label className="file-picker">
+        <span>邮箱</span>
+        <input
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          value={email}
+          disabled={busyNow || codeSent}
+          placeholder="you@example.com"
+          onChange={(event) => setEmail(event.target.value)}
+        />
+      </label>
+      {!codeSent ? (
+        <button className="secondary-button" type="button" disabled={working || busyNow || email.trim().length === 0} onClick={() => void sendCode()}>
+          {busyNow ? '发送中…' : '发送验证码'}
+        </button>
+      ) : (
+        <>
+          <label className="file-picker">
+            <span>验证码</span>
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={code}
+              disabled={busyNow}
+              placeholder="邮箱中的验证码"
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </label>
+          <button className="secondary-button" type="button" disabled={working || busyNow || code.trim().length === 0} onClick={() => void login()}>
+            {busyNow ? '登录中…' : '登录'}
+          </button>
+        </>
+      )}
+      {state.lastError && <p className="inline-error" role="alert">上次操作失败：{state.lastError}</p>}
+      {formError && <p className="inline-error" role="alert">{formError}</p>}
+    </section>
+  );
+}
 
 export function SettingsSheet({
   repository,
@@ -252,6 +410,8 @@ export function SettingsSheet({
           <p>{storageLabel(currentSettings.storagePersisted)}</p>
           <button className="secondary-button" type="button" disabled={working} onClick={() => void protectStorage()}>请求持久存储</button>
         </section>
+
+        <CloudSyncGroup repository={repository} working={working} onChanged={onChanged} />
 
         <section className="settings-group">
           <h3>备份</h3>

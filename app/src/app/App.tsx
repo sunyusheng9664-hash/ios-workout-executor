@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { createWorkoutRepository } from '../data/workoutRepository';
+import { getCloudSyncState, pullAll, restoreSession, withCloudSync } from '../data/cloudSyncService';
 import type { WorkoutRepository } from '../domain/types';
 import { AppRoutes } from './routes';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -13,7 +14,16 @@ export function App() {
     let active = true;
     createWorkoutRepository()
       .then((nextRepository) => {
-        if (active) setRepository(nextRepository);
+        if (!active) return;
+        // 写操作后自动推送云端；未配置云环境时原样返回
+        const synced = withCloudSync(nextRepository);
+        setRepository(synced);
+        // 启动时恢复登录会话并拉取该账号的云端数据合并
+        if (getCloudSyncState().enabled) {
+          void restoreSession().then((user) => {
+            if (active && user) void pullAll(nextRepository);
+          });
+        }
       })
       .catch(() => {
         if (active) setFailed(true);

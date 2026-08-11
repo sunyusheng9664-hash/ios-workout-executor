@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  build: {
+    // 云备份 SDK 为懒加载独立 chunk，一次性成本，放宽默认 500kB 警告阈值
+    chunkSizeWarningLimit: 900
+  },
   plugins: [
     react(),
     VitePWA({

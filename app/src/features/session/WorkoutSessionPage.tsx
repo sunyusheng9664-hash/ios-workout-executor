@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createBackup } from '../../data/backupService';
 import { SessionMachine } from '../../domain/sessionMachine';
+import { assetUrl } from '../../domain/assetUrl';
 import type { ExercisePerformance, WorkoutDraft, WorkoutRecord, WorkoutRepository } from '../../domain/types';
 
 interface WorkoutSessionPageProps {
@@ -201,7 +202,7 @@ export function WorkoutSessionPage({ repository, now = () => new Date() }: Worko
       <progress className="session-progress" aria-label="训练进度" value={safeIndex + 1} max={draft.snapshot.steps.length} />
 
       <article className="session-focus">
-        <img src={step.imagePath} alt={`${step.exerciseName}动作示意图`} />
+        <img src={assetUrl(step.imagePath)} alt={`${step.exerciseName}动作示意图`} />
         <h1>{step.exerciseName}</h1>
         <p className="session-prescription">{step.prescription.sets} 组 × {step.prescription.target}</p>
 

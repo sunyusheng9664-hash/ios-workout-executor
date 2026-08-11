@@ -1,5 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { workoutPlanV6 } from '../../domain/workoutPlanV6';
+import { assetUrl } from '../../domain/assetUrl';
 import type { WorkoutStep } from '../../domain/types';
 
 interface ExerciseDetailPageProps {
@@ -48,7 +49,7 @@ export function ExerciseDetailPage({ exerciseId, templateId, stepId }: ExerciseD
         <p className="prescription">{step.prescription.sets} 组 × {step.prescription.target}</p>
         {isNamedAlternative && sourceExercise && <p className="context-note">沿用{sourceExercise.name}的本组处方</p>}
       </header>
-      <img src={exercise.imagePath} alt={`${exercise.name}动作示意图`} />
+      <img src={assetUrl(exercise.imagePath)} alt={`${exercise.name}动作示意图`} />
       <section className="surface-card">
         <h2>动作提示</h2>
         <ul className="cue-list">

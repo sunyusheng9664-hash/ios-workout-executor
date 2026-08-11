@@ -15,7 +15,7 @@ PWA 第一阶段已完成本地实现和自动化验证，当前运行计划为 
 
 仓库当前保留 35 个 WebP：其中 28 个由 v6 当前计划引用，另 7 个只用于兼容旧草稿和历史快照。`foam-roll-back-shoulder.webp` 是经用户授权从旧 `foam-roll-target.webp` 临时复制的占位素材；获得并人工核验与“背部与肩部泡沫轴放松”准确匹配的新图后再替换当前计划映射，旧快照继续保留其保存时的图片路径。
 
-部署 HTTPS 地址：[https://workout-executor-sunyusheng9664.netlify.app](https://workout-executor-sunyusheng9664.netlify.app)
+部署 HTTPS 地址：[CloudBase 静态托管（国内可直连）](https://sys-server-d5gkowx4t03a74d80-1302697156.tcloudbaseapp.com/workout/) · [Netlify 备份](https://workout-executor-sunyusheng9664.netlify.app)
 
 Playwright 使用 iPhone 尺寸、触控开启的 Chromium 做自动化覆盖，不等同于真实 Mobile Safari。真机 iPhone Safari、添加到主屏幕、VoiceOver、动态字体、深色模式和减少动效仍是用户协助验收门槛。
 
@@ -45,7 +45,7 @@ npm run test:e2e
 
 使用正式 HTTPS 地址安装：
 
-1. 先在 iPhone Safari 联网打开[训练执行器](https://workout-executor-sunyusheng9664.netlify.app)，等待页面显示“已可离线使用”。
+1. 先在 iPhone Safari 联网打开[训练执行器](https://sys-server-d5gkowx4t03a74d80-1302697156.tcloudbaseapp.com/workout/)，等待页面显示“已可离线使用”。
 2. 点击 Safari 的“分享”，选择“添加到主屏幕”，确认“作为 Web App 打开”。
 3. 从主屏幕图标启动，再进行断网测试。如尚未完成首次联网初始化，离线时会提示“需要先联网完成初始化”。
 

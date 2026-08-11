@@ -128,8 +128,26 @@ async function getCurrentSession(app: CloudbaseClient): Promise<CloudUser | null
   return { uid: data.user.id, email: data.user.email ?? '' };
 }
 
-const errorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/** 提取可读错误信息：兼容 SDK 抛出的普通对象（非 Error 实例）。 */
+const errorMessage = (error: unknown): string => {
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === 'object' && error !== null) {
+    // CloudBase SDK 常见错误形状：{ error: { code, message } } / { code, message } / { errCode, errMsg }
+    const source = (error as Record<string, unknown>).error ?? error;
+    const candidate = source as Record<string, unknown>;
+    const message =
+      candidate.message ?? candidate.errMsg ?? candidate.error_message ?? candidate.Message;
+    if (typeof message === 'string' && message.length > 0) return message;
+    const code = candidate.code ?? candidate.errCode ?? candidate.error_code;
+    if (typeof code === 'string' && code.length > 0) return `错误码 ${code}`;
+    try {
+      return JSON.stringify(candidate);
+    } catch {
+      return String(error);
+    }
+  }
+  return String(error);
+};
 
 /**
  * 应用启动时调用：恢复本地持久化的登录会话。

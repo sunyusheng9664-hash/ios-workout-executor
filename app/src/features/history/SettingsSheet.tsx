@@ -156,9 +156,10 @@ function CloudSyncGroup({
     <section className="settings-group">
       <h3>云同步</h3>
       <p>登录同一邮箱账号后，训练记录会保存在云端并在设备间同步。首次使用即注册。</p>
-      <label className="file-picker">
+      <label className="text-field-label">
         <span>邮箱</span>
         <input
+          className="text-field"
           type="email"
           inputMode="email"
           autoComplete="email"
@@ -174,9 +175,10 @@ function CloudSyncGroup({
         </button>
       ) : (
         <>
-          <label className="file-picker">
+          <label className="text-field-label">
             <span>验证码</span>
             <input
+              className="text-field"
               inputMode="numeric"
               autoComplete="one-time-code"
               value={code}
@@ -289,7 +291,11 @@ export function SettingsSheet({
     setWorking(true);
     setMessage(null);
     try {
-      const result = await requestPersistentStorage(repository);
+      // iOS Safari 上 persist() 可能长时间不返回，超时兜底避免按钮卡死
+      const result = await Promise.race([
+        requestPersistentStorage(repository),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 5000))
+      ]);
       if (!mounted.current) return;
       setCurrentSettings((value) => ({ ...value, storagePersisted: result }));
       setMessage(storageLabel(result));

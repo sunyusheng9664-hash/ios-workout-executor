@@ -754,6 +754,32 @@ p {
   opacity: 0;
 }
 
+/* 云同步表单的文本输入框（不要复用 .file-picker，那是文件选择框样式） */
+.text-field-label {
+  display: block;
+  margin: 10px 0 6px;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.text-field {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-background);
+  color: var(--color-text);
+  font: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.text-field:disabled {
+  opacity: 0.5;
+}
+
 .import-preview {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

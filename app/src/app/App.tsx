@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { HashRouter } from 'react-router-dom';
 import { createWorkoutRepository } from '../data/workoutRepository';
 import { getCloudSyncState, pullAll, restoreSession, withCloudSync } from '../data/cloudSyncService';
 import type { WorkoutRepository } from '../domain/types';
@@ -43,9 +43,9 @@ export function App() {
 
   return (
     <ErrorBoundary>
-      <BrowserRouter>
+      <HashRouter>
         <AppRoutes repository={repository} />
-      </BrowserRouter>
+      </HashRouter>
     </ErrorBoundary>
   );
 }

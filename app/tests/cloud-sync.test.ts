@@ -189,8 +189,8 @@ describe('邮箱登录流程', () => {
 
   it('发送验证码后可用验证码登录，并立即拉取云端数据', async () => {
     const cloud = makeFakeCloud();
-    cloud.setDoc('records', 'rec-1', { userId: 'uid-test', ...record('rec-1', '2026-08-09T01:00:00.000Z') });
-    cloud.setDoc('settings', 'settings-uid-test', { userId: 'uid-test', settings: settings('2026-08-09T02:00:00.000Z') });
+    cloud.setDoc('workout_records', 'rec-1', { userId: 'uid-test', ...record('rec-1', '2026-08-09T01:00:00.000Z') });
+    cloud.setDoc('workout_settings', 'settings-uid-test', { userId: 'uid-test', settings: settings('2026-08-09T02:00:00.000Z') });
     (import.meta.env as Record<string, unknown>).VITE_CLOUDBASE_ENV_ID = 'test-env';
     const module = await loadModule();
     const repository = await repositoryForTest();
@@ -248,8 +248,8 @@ describe('pullAll', () => {
   it('云端有记录而本地为空时合并到本地', async () => {
     const cloud = makeFakeCloud();
     cloud.sessionUser = { id: 'uid-test', email: 'a@b.com', is_anonymous: false };
-    cloud.setDoc('records', 'rec-1', { userId: 'uid-test', ...record('rec-1', '2026-08-09T01:00:00.000Z') });
-    cloud.setDoc('records', 'rec-2', { userId: 'uid-test', ...record('rec-2', '2026-08-08T01:00:00.000Z') });
+    cloud.setDoc('workout_records', 'rec-1', { userId: 'uid-test', ...record('rec-1', '2026-08-09T01:00:00.000Z') });
+    cloud.setDoc('workout_records', 'rec-2', { userId: 'uid-test', ...record('rec-2', '2026-08-08T01:00:00.000Z') });
     (import.meta.env as Record<string, unknown>).VITE_CLOUDBASE_ENV_ID = 'test-env';
     const module = await loadModule();
     const repository = await repositoryForTest();
@@ -262,8 +262,8 @@ describe('pullAll', () => {
   it('墓碑记录不会恢复到本地', async () => {
     const cloud = makeFakeCloud();
     cloud.sessionUser = { id: 'uid-test', email: 'a@b.com', is_anonymous: false };
-    cloud.setDoc('records', 'rec-1', { userId: 'uid-test', ...record('rec-1', '2026-08-09T01:00:00.000Z') });
-    cloud.setDoc('deletedRecords', 'rec-1', { userId: 'uid-test', recordId: 'rec-1', deletedAt: '2026-08-10T01:00:00.000Z' });
+    cloud.setDoc('workout_records', 'rec-1', { userId: 'uid-test', ...record('rec-1', '2026-08-09T01:00:00.000Z') });
+    cloud.setDoc('workout_deleted_records', 'rec-1', { userId: 'uid-test', recordId: 'rec-1', deletedAt: '2026-08-10T01:00:00.000Z' });
     (import.meta.env as Record<string, unknown>).VITE_CLOUDBASE_ENV_ID = 'test-env';
     const module = await loadModule();
     const repository = await repositoryForTest();
@@ -297,10 +297,10 @@ describe('pushAll', () => {
 
     await module.pushAll(repository);
 
-    expect(cloud.readAll('records')).toHaveLength(1);
-    expect((cloud.readAll('records')[0] as { userId: string }).userId).toBe('uid-test');
-    expect(cloud.readDoc('drafts', 'draft-uid-test')).toBeTruthy();
-    expect(cloud.readDoc('userProfiles', 'uid-test')).toBeTruthy();
+    expect(cloud.readAll('workout_records')).toHaveLength(1);
+    expect((cloud.readAll('workout_records')[0] as { userId: string }).userId).toBe('uid-test');
+    expect(cloud.readDoc('workout_drafts', 'draft-uid-test')).toBeTruthy();
+    expect(cloud.readDoc('workout_user_profiles', 'uid-test')).toBeTruthy();
     const savedSettings = await repository.getSettings();
     expect(savedSettings.lastBackupAt).not.toBeNull();
   });
@@ -308,13 +308,13 @@ describe('pushAll', () => {
   it('已被墓碑标记的记录不会重新推送', async () => {
     const cloud = makeFakeCloud();
     cloud.sessionUser = { id: 'uid-test', email: 'a@b.com', is_anonymous: false };
-    cloud.setDoc('deletedRecords', 'rec-1', { userId: 'uid-test', recordId: 'rec-1', deletedAt: '2026-08-10T01:00:00.000Z' });
+    cloud.setDoc('workout_deleted_records', 'rec-1', { userId: 'uid-test', recordId: 'rec-1', deletedAt: '2026-08-10T01:00:00.000Z' });
     (import.meta.env as Record<string, unknown>).VITE_CLOUDBASE_ENV_ID = 'test-env';
     const module = await loadModule();
     const repository = await repositoryForTest();
     await repository.createBackfill(snapshot(), '2026-08-09T01:00:00.000Z', '2026-08-09T02:00:00.000Z', null);
     // 把这条记录标记为墓碑（模拟其他设备已删除）
-    cloud.setDoc('deletedRecords', (await repository.getRecords())[0].id, {
+    cloud.setDoc('workout_deleted_records', (await repository.getRecords())[0].id, {
       userId: 'uid-test',
       recordId: (await repository.getRecords())[0].id,
       deletedAt: '2026-08-10T01:00:00.000Z'
@@ -322,7 +322,7 @@ describe('pushAll', () => {
 
     await module.pushAll(repository);
 
-    expect(cloud.readAll('records')).toHaveLength(0);
+    expect(cloud.readAll('workout_records')).toHaveLength(0);
   });
 });
 
@@ -330,14 +330,14 @@ describe('markRecordDeleted', () => {
   it('写入墓碑并移除云端记录', async () => {
     const cloud = makeFakeCloud();
     cloud.sessionUser = { id: 'uid-test', email: 'a@b.com', is_anonymous: false };
-    cloud.setDoc('records', 'rec-1', { userId: 'uid-test', ...record('rec-1', '2026-08-09T01:00:00.000Z') });
+    cloud.setDoc('workout_records', 'rec-1', { userId: 'uid-test', ...record('rec-1', '2026-08-09T01:00:00.000Z') });
     (import.meta.env as Record<string, unknown>).VITE_CLOUDBASE_ENV_ID = 'test-env';
     const module = await loadModule();
 
     await module.markRecordDeleted('rec-1');
 
-    expect(cloud.readDoc('deletedRecords', 'rec-1')).toBeTruthy();
-    expect(cloud.readDoc('records', 'rec-1')).toBeUndefined();
+    expect(cloud.readDoc('workout_deleted_records', 'rec-1')).toBeTruthy();
+    expect(cloud.readDoc('workout_records', 'rec-1')).toBeUndefined();
   });
 });
 
@@ -359,11 +359,11 @@ describe('withCloudSync', () => {
     const synced = module.withCloudSync(repository, { debounceMs: 20 });
     await synced.startDraft(draftSnapshot(), '2026-08-10T03:00:00.000Z');
 
-    expect(cloud.readAll('drafts')).toHaveLength(0);
+    expect(cloud.readAll('workout_drafts')).toHaveLength(0);
 
     await new Promise((resolve) => window.setTimeout(resolve, 120));
 
-    expect(cloud.readAll('drafts')).toHaveLength(1);
+    expect(cloud.readAll('workout_drafts')).toHaveLength(1);
   });
 
   it('完成训练时立即推送', async () => {
@@ -377,7 +377,7 @@ describe('withCloudSync', () => {
     const started = await synced.startDraft(draftSnapshot(), '2026-08-10T03:00:00.000Z');
     await synced.completeDraft(started.id, [], null, '2026-08-10T03:30:00.000Z');
 
-    await vi.waitFor(() => expect(cloud.readAll('records')).toHaveLength(1));
+    await vi.waitFor(() => expect(cloud.readAll('workout_records')).toHaveLength(1));
   });
 
   it('删除补记时写入墓碑', async () => {
@@ -391,6 +391,6 @@ describe('withCloudSync', () => {
     const synced = module.withCloudSync(repository, { debounceMs: 20 });
     await synced.deleteBackfill(created.id);
 
-    await vi.waitFor(() => expect(cloud.readDoc('deletedRecords', created.id)).toBeTruthy());
+    await vi.waitFor(() => expect(cloud.readDoc('workout_deleted_records', created.id)).toBeTruthy());
   });
 });

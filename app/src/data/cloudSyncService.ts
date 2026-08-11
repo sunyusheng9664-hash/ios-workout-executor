@@ -32,6 +32,13 @@ const readRegion = (): string => {
 };
 const isCloudSyncEnabled = (): boolean => readEnvId().length > 0;
 
+/** 集合名统一带 workout_ 前缀，避免与同环境内其他项目（sys_* 等）冲突。 */
+const COLLECTION_RECORDS = 'workout_records';
+const COLLECTION_DRAFTS = 'workout_drafts';
+const COLLECTION_SETTINGS = 'workout_settings';
+const COLLECTION_DELETED = 'workout_deleted_records';
+const COLLECTION_PROFILES = 'workout_user_profiles';
+
 export interface CloudUser {
   uid: string;
   email: string;
@@ -206,7 +213,7 @@ const cloudRecordToLocal = (document: unknown): WorkoutRecord => {
 };
 
 const readCloudRecords = async (app: CloudbaseClient, uid: string): Promise<WorkoutRecord[]> => {
-  const result = await app.database().collection('records').where({ userId: uid }).get();
+  const result = await app.database().collection(COLLECTION_RECORDS).where({ userId: uid }).get();
   return (result.data as (WorkoutRecord & { userId: string })[]).map(cloudRecordToLocal);
 };
 
@@ -215,7 +222,7 @@ interface CloudTombstone {
 }
 
 const readCloudTombstones = async (app: CloudbaseClient, uid: string): Promise<CloudTombstone[]> => {
-  const result = await app.database().collection('deletedRecords').where({ userId: uid }).get();
+  const result = await app.database().collection(COLLECTION_DELETED).where({ userId: uid }).get();
   return (result.data as CloudTombstone[]).map((item) => ({ recordId: item.recordId }));
 };
 
@@ -226,8 +233,8 @@ interface CloudStateBundle {
 
 const readCloudStateBundle = async (app: CloudbaseClient, uid: string): Promise<CloudStateBundle> => {
   const [draftResult, settingsResult] = await Promise.all([
-    app.database().collection('drafts').doc(`draft-${uid}`).get(),
-    app.database().collection('settings').doc(`settings-${uid}`).get()
+    app.database().collection(COLLECTION_DRAFTS).doc(`draft-${uid}`).get(),
+    app.database().collection(COLLECTION_SETTINGS).doc(`settings-${uid}`).get()
   ]);
   const draftDoc = draftResult.data[0] as { draft?: WorkoutDraft | null } | undefined;
   const settingsDoc = settingsResult.data[0] as { settings?: UserSettings } | undefined;
@@ -238,7 +245,7 @@ const readCloudStateBundle = async (app: CloudbaseClient, uid: string): Promise<
 };
 
 const ensureUserProfile = async (app: CloudbaseClient, user: CloudUser): Promise<void> => {
-  await app.database().collection('userProfiles').doc(user.uid).set({
+  await app.database().collection(COLLECTION_PROFILES).doc(user.uid).set({
     userId: user.uid,
     email: user.email,
     schemaVersion: 1,
@@ -353,11 +360,11 @@ export async function pushAll(repository: WorkoutRepository): Promise<void> {
 
     for (const record of records) {
       if (tombstoneIds.has(record.id)) continue;
-      await app.database().collection('records').doc(record.id).set({ userId: user.uid, ...record });
+      await app.database().collection(COLLECTION_RECORDS).doc(record.id).set({ userId: user.uid, ...record });
     }
 
     const draft = await repository.getActiveDraft();
-    await app.database().collection('drafts').doc(`draft-${user.uid}`).set({
+    await app.database().collection(COLLECTION_DRAFTS).doc(`draft-${user.uid}`).set({
       userId: user.uid,
       draft,
       updatedAt: new Date().toISOString()
@@ -366,7 +373,7 @@ export async function pushAll(repository: WorkoutRepository): Promise<void> {
     const settings = await repository.getSettings();
     const updatedSettings: UserSettings = { ...settings, lastBackupAt: new Date().toISOString() };
     await repository.saveSettings(updatedSettings);
-    await app.database().collection('settings').doc(`settings-${user.uid}`).set({
+    await app.database().collection(COLLECTION_SETTINGS).doc(`settings-${user.uid}`).set({
       userId: user.uid,
       settings: updatedSettings
     });
@@ -388,12 +395,12 @@ export async function markRecordDeleted(recordId: string): Promise<void> {
     const app = await getApp();
     const user = await requireUser(app);
     if (!user) return;
-    await app.database().collection('deletedRecords').doc(recordId).set({
+    await app.database().collection(COLLECTION_DELETED).doc(recordId).set({
       userId: user.uid,
       recordId,
       deletedAt: new Date().toISOString()
     });
-    await app.database().collection('records').doc(recordId).remove().catch(() => undefined);
+    await app.database().collection(COLLECTION_RECORDS).doc(recordId).remove().catch(() => undefined);
     setState({ phase: 'idle', lastSyncAt: new Date().toISOString() });
   } catch (error) {
     setState({ phase: 'idle', lastError: errorMessage(error) });

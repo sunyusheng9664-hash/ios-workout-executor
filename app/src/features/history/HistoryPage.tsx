@@ -42,7 +42,13 @@ export function HistoryPage({ repository, now = () => new Date(), downloadBackup
   const [records, setRecords] = useState<WorkoutRecord[] | null>(null);
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [hasActiveDraft, setHasActiveDraft] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(() => new URLSearchParams(window.location.search).get('settings') === '1');
+  const [settingsOpen, setSettingsOpen] = useState(() => {
+    // Hash 路由下查询参数位于 hash 内（/#/history?settings=1），兼容两种形态
+    const querySource = window.location.hash.includes('?')
+      ? window.location.hash.slice(window.location.hash.indexOf('?'))
+      : window.location.search;
+    return new URLSearchParams(querySource).get('settings') === '1';
+  });
   const [error, setError] = useState(false);
   const [backfillOpen, setBackfillOpen] = useState(false);
   const [backfillTemplateId, setBackfillTemplateId] = useState(workoutPlanV6.mainSequence[0].id);

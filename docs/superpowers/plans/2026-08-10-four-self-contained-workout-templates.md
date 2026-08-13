@@ -169,7 +169,7 @@
 
 - [ ] **Step 3: Convert the reviewed source assets to deterministic WebP names.**
 
-  Convert from `/Users/ethon/Downloads/健身动作/` for every existing matching v6 action. Convert the supplied clipboard PNGs as follows:
+  Convert from an external exercise-assets directory for every existing matching v6 action. Convert the supplied clipboard PNGs as follows:
 
   ```text
   codex-clipboard-a01a1bd5-c9be-4647-bd6d-9b352cb634b3.png

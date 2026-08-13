@@ -6,7 +6,7 @@ approved: 2026-08-10
 implementation_version: 2026-08-10-v6
 document_type: 产品与数据升级规格
 supersedes: 统一热身与旧四主训练的运行数据规则
-source_material: /Users/ethon/Downloads/四次力量训练计划_表格版.md
+source_material: external training-plan reference document (not included in this repository)
 ---
 
 # 四套独立训练模板升级设计
@@ -70,7 +70,7 @@ source_material: /Users/ethon/Downloads/四次力量训练计划_表格版.md
 | --- | --- |
 | `cable-triceps-pushdown` | 本次提供的 `codex-clipboard-a01a1bd5-c9be-4647-bd6d-9b352cb634b3.png` |
 | `incline-machine-chest-press` | 本次提供的 `codex-clipboard-6d0b4118-64dc-40b7-b153-348d3da4230b.png` |
-| 其余新计划动作 | `/Users/ethon/Downloads/健身动作` 中已匹配的同名示意图 |
+| 其余新计划动作 | 外部动作素材目录中已匹配的同名示意图 |
 
 `foam-roll-back-shoulder.webp` 当前是用户明确授权的临时素材复制，与旧 `foam-roll-target.webp` 内容相同。替换条件是获得并人工核验与“背部与肩部泡沫轴放松”准确匹配的新图；替换只影响随后新建的 v6 快照，既有草稿和记录继续使用各自保存的图片路径。
 
